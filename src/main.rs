@@ -45,7 +45,7 @@ use recording::{begin_recording, export_gif, gif_available};
 use editor::{EditorState, open_editor, map_shot, Shape, editor_rerender, hit_handle, hit_test, update_sel_props, resize_shape, BG_NONE, crop_base, resize_to, apply_solid, parse_hex, rgb_to_hsv, compose, make_checker};
 use history::{rebuild_history, forget_capture, populate_history};
 use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, shortcut_conflicts, combo_display};
-use settings::{load_settings, upload_capture_blocking, save_settings, LANGS, set_autostart, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo, Settings};
+use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, set_autostart, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
 use win::{
     disable_dwm_transitions, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
@@ -1529,14 +1529,18 @@ fn main() -> Result<(), slint::PlatformError> {
         set_image_association(s.open_with_images);
     }
 
-    // Launched with an image path (Explorer "Open with" / CLI)? Open it in
-    // the viewer. Otherwise pop the capture menu.
+    // Launched with an image path (Explorer "Open with" / CLI)? Open it in the
+    // viewer. Launched at login (--startup)? Stay in the tray. Otherwise (a bare
+    // user launch) pop the capture menu.
     let arg_media = std::env::args()
         .skip(1)
         .map(PathBuf::from)
         .find(|p| is_media(p) && p.is_file());
     if let Some(path) = arg_media {
         open_in_viewer(&viewer_w.as_weak(), &viewer_state, path);
+    } else if std::env::args().any(|a| a == "--startup") {
+        // Launched by Windows at login (see set_autostart): stay resident in the
+        // tray, don't pop the menu in the user's face.
     } else {
         // Open the capture menu shortly after the loop starts, not here pre-loop:
         // the very first window shown comes up before winit resolves the monitor
@@ -2585,6 +2589,56 @@ fn wire_history(
 /// Wire the Settings window — theme, all toggles/selectors, the cloud-upload
 /// modal, shortcuts (rebind/reset) and reset-all. `apply_theme` + `hk_state`
 /// are moved in (reset-all consumes both; every other user cloned earlier).
+/// Push every persisted setting into the Settings window's controls. The single
+/// source of truth for both first-time population and "restore defaults", so a
+/// reset can never leave a stale control behind (theme + shortcuts are handled
+/// by the caller because they carry side effects beyond the UI property).
+fn populate_settings_ui(sw: &SettingsWindow) {
+    let s = load_settings();
+    sw.set_autostart(s.autostart);
+    sw.set_tray_left_click(match s.tray_left_click.as_str() {
+        "fullscreen" => 1,
+        "region" => 0,
+        "timer" => 3,
+        "record" => 4,
+        // Default (incl. unset): the all-in-one menu.
+        _ => 2,
+    });
+    sw.set_language_idx(LANGS.iter().position(|&c| c == s.language).unwrap_or(0) as i32);
+    sw.set_highlight_cursor(s.highlight_cursor);
+    sw.set_rec_cursor(s.record_cursor_enabled());
+    sw.set_magnifier(s.magnifier_enabled());
+    sw.set_open_with_images(s.open_with_images);
+    sw.set_copy_clipboard(s.copy_enabled());
+    sw.set_rec_audio(s.audio_enabled());
+    sw.set_rec_mic(s.capture_mic);
+    sw.set_rec_fps_idx(i32::from(s.fps() == 60));
+    sw.set_timer_idx(match s.timer_secs() {
+        5 => 1,
+        10 => 2,
+        _ => 0,
+    });
+    sw.set_dismiss_idx(match s.dismiss_secs() {
+        3 => 0,
+        10 => 2,
+        _ => 1,
+    });
+    sw.set_rec_countdown(s.recording_countdown);
+    sw.set_rec_software(s.software_encoder);
+    sw.set_capture_folder(capture_dir().to_string_lossy().to_string().into());
+    sw.set_image_format(s.image_format);
+    sw.set_upload_provider(s.upload_provider);
+    sw.set_upload_configured(s.upload_ready());
+    sw.set_upload_status(0);
+    sw.set_s3_endpoint(s.s3_endpoint.into());
+    sw.set_s3_region(s.s3_region.into());
+    sw.set_r2_account_id(s.r2_account_id.into());
+    sw.set_r2_access_key(s.r2_access_key_id.into());
+    sw.set_r2_secret(s.r2_secret_access_key.into());
+    sw.set_r2_bucket(s.r2_bucket.into());
+    sw.set_r2_public_url(s.r2_public_url.into());
+}
+
 fn wire_settings(
     settings_w: &SettingsWindow,
     apply_theme: Rc<dyn Fn(bool)>,
@@ -2600,52 +2654,8 @@ fn wire_settings(
         }
     });
 
-    // Storage tab: capture folder + image format + the cloud-upload modal.
-    {
-        let s0 = load_settings();
-        // General + recording toggles (read before the String fields move out).
-        settings_w.set_autostart(s0.autostart);
-        settings_w.set_tray_left_click(match s0.tray_left_click.as_str() {
-            "fullscreen" => 1,
-            "region" => 0,
-            "timer" => 3,
-            "record" => 4,
-            // Default (incl. unset): the all-in-one menu.
-            _ => 2,
-        });
-        settings_w.set_language_idx(LANGS.iter().position(|&c| c == s0.language).unwrap_or(0) as i32);
-        settings_w.set_highlight_cursor(s0.highlight_cursor);
-        settings_w.set_rec_cursor(s0.record_cursor_enabled());
-        settings_w.set_magnifier(s0.magnifier_enabled());
-        settings_w.set_open_with_images(s0.open_with_images);
-        settings_w.set_copy_clipboard(s0.copy_enabled());
-        settings_w.set_rec_audio(s0.audio_enabled());
-        settings_w.set_rec_mic(s0.capture_mic);
-        settings_w.set_rec_fps_idx(i32::from(s0.fps() == 60));
-        settings_w.set_timer_idx(match s0.timer_secs() {
-            5 => 1,
-            10 => 2,
-            _ => 0,
-        });
-        settings_w.set_dismiss_idx(match s0.dismiss_secs() {
-            3 => 0,
-            10 => 2,
-            _ => 1,
-        });
-        settings_w.set_rec_countdown(s0.recording_countdown);
-        settings_w.set_rec_software(s0.software_encoder);
-        settings_w.set_capture_folder(capture_dir().to_string_lossy().to_string().into());
-        settings_w.set_image_format(s0.image_format);
-        settings_w.set_upload_provider(s0.upload_provider);
-        settings_w.set_upload_configured(s0.upload_ready());
-        settings_w.set_s3_endpoint(s0.s3_endpoint.into());
-        settings_w.set_s3_region(s0.s3_region.into());
-        settings_w.set_r2_account_id(s0.r2_account_id.into());
-        settings_w.set_r2_access_key(s0.r2_access_key_id.into());
-        settings_w.set_r2_secret(s0.r2_secret_access_key.into());
-        settings_w.set_r2_bucket(s0.r2_bucket.into());
-        settings_w.set_r2_public_url(s0.r2_public_url.into());
-    }
+    // Push every persisted value into the window's controls.
+    populate_settings_ui(settings_w);
     settings_w.on_toggle_autostart(|on| {
         let mut s = load_settings();
         s.autostart = on;
@@ -3027,28 +3037,16 @@ fn wire_settings(
         let apply_theme = apply_theme;
         move || {
             let Some(sw) = w.upgrade() else { return };
-            save_settings(&Settings::default());
-            sw.set_theme_mode(0);
-            apply_theme(os_prefers_dark());
-            sw.set_r2_account_id("".into());
-            sw.set_r2_access_key("".into());
-            sw.set_r2_secret("".into());
-            sw.set_r2_bucket("".into());
-            sw.set_r2_public_url("".into());
-            sw.set_upload_status(0);
-            set_autostart(false);
-            set_image_association(false);
-            sw.set_autostart(false);
-            sw.set_highlight_cursor(false);
-            sw.set_rec_cursor(true);
-            sw.set_open_with_images(false);
-            sw.set_copy_clipboard(true);
-            sw.set_rec_audio(true);
-            sw.set_rec_mic(false);
-            sw.set_rec_fps_idx(0);
-            sw.set_timer_idx(0);
-            sw.set_dismiss_idx(1);
-            sw.set_rec_countdown(false);
+            // Persist the as-shipped defaults (NOT the derived `Settings::default`,
+            // which misses the opt-OUT toggles), then re-derive the whole UI from
+            // them — so "restore defaults" lands exactly where a fresh install does.
+            let s = default_settings();
+            save_settings(&s);
+            sw.set_theme_mode(s.theme_mode);
+            apply_theme(match s.theme_mode { 1 => false, 2 => true, _ => os_prefers_dark() });
+            set_autostart(s.autostart);
+            set_image_association(s.open_with_images);
+            populate_settings_ui(&sw);
             {
                 let mut state = st.borrow_mut();
                 for (i, &combo) in HK_DEFAULTS.iter().enumerate() {

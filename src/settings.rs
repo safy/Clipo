@@ -363,7 +363,9 @@ pub fn set_autostart(enabled: bool) {
     };
     if enabled {
         if let Ok(exe) = std::env::current_exe() {
-            if let Err(e) = run.set_value("Clipo", &format!("\"{}\"", exe.display())) {
+            // `--startup` marks the login launch so `main()` stays silent in the
+            // tray instead of popping the capture menu (a bare launch does).
+            if let Err(e) = run.set_value("Clipo", &format!("\"{}\" --startup", exe.display())) {
                 tracing::warn!(error = %e, "enable autostart");
             }
         }
@@ -420,13 +422,21 @@ pub fn set_image_association(enabled: bool) {
     }
 }
 
+/// The as-shipped defaults — the exact state a fresh install starts in.
+/// Deserializing an empty object applies every `#[serde(default)]` (the opt-OUT
+/// toggles like `autostart`), which the *derived* `Settings::default()` does
+/// NOT. Always use this — never `Settings::default()` — when "restore defaults"
+/// must land on the same state as a clean install.
+pub fn default_settings() -> Settings {
+    serde_json::from_str("{}").expect("default settings")
+}
+
 pub fn load_settings() -> Settings {
     std::fs::read_to_string(settings_path())
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        // No file (fresh install) → deserialize an empty object so the per-field
-        // serde defaults (e.g. the opt-OUT toggles) apply instead of `false`.
-        .unwrap_or_else(|| serde_json::from_str("{}").expect("default settings"))
+        // No file (fresh install) → the as-shipped defaults.
+        .unwrap_or_else(default_settings)
 }
 
 pub fn save_settings(s: &Settings) {

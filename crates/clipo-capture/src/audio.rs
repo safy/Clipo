@@ -15,8 +15,9 @@
 //! Pause skips file writes (WASAPI keeps being drained so the ring
 //! doesn't overflow). Mute writes zeros so the muxer sees a contiguous
 //! AAC stream. System silence (loopback emits no frames when nothing
-//! is playing) is detected via `device_position` and backfilled with
-//! zeros so the file's byte length tracks effective wall time.
+//! is playing) is backfilled with zeros against the shared master
+//! clock, so the file's length tracks effective wall time and stays in
+//! sync with the video's wall-clock PTS — no matter how long the gap.
 
 #![allow(
     clippy::cast_possible_truncation,
@@ -49,6 +50,8 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForSingleObject};
 
+use crate::clock::MasterClock;
+
 pub const SAMPLE_RATE: u32 = 48_000;
 pub const CHANNELS: u16 = 2;
 const BYTES_PER_FRAME: usize = (CHANNELS as usize) * 2;
@@ -58,6 +61,25 @@ const REQUESTED_BUFFER_100NS: i64 = 1_000_000;
 
 const FLAG_DISCONTINUITY: u32 = AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY.0 as u32;
 const FLAG_SILENT: u32 = AUDCLNT_BUFFERFLAGS_SILENT.0 as u32;
+
+/// The master clock's effective elapsed time as whole audio frames — the
+/// position the PCM file must reach to stay aligned with the video's
+/// wall-clock PTS.
+fn clock_frames(clock: &MasterClock) -> u64 {
+    let ticks = clock.elapsed_100ns().max(0) as u64;
+    ticks.saturating_mul(u64::from(SAMPLE_RATE)) / 10_000_000
+}
+
+/// Write `frames` of zeroed PCM, chunked through the reusable `silence`
+/// buffer (so an arbitrarily long gap needs no extra allocation).
+fn write_silence(writer: &mut impl Write, silence: &[u8], mut frames: u64) {
+    let chunk = (silence.len() / BYTES_PER_FRAME) as u64;
+    while frames > 0 {
+        let n = frames.min(chunk);
+        let _ = writer.write_all(&silence[..(n as usize) * BYTES_PER_FRAME]);
+        frames -= n;
+    }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub enum AudioEndpoint {
@@ -119,6 +141,7 @@ impl AudioCapture {
         output_path: PathBuf,
         paused: Arc<AtomicBool>,
         muted: Arc<AtomicBool>,
+        clock: Arc<MasterClock>,
     ) -> Result<Self, AudioError> {
         let halt = Arc::new(AtomicBool::new(false));
         let halt_thread = halt.clone();
@@ -127,7 +150,7 @@ impl AudioCapture {
             .name(endpoint.thread_name().to_string())
             .spawn(move || {
                 if let Err(e) =
-                    capture_loop(endpoint, &halt_thread, &paused, &muted, &path_thread)
+                    capture_loop(endpoint, &halt_thread, &paused, &muted, &clock, &path_thread)
                 {
                     tracing::error!(error = %e, ?endpoint, "audio capture loop");
                 }
@@ -216,6 +239,7 @@ fn capture_loop(
     halt: &AtomicBool,
     paused: &AtomicBool,
     muted: &AtomicBool,
+    clock: &MasterClock,
     output_path: &Path,
 ) -> Result<(), AudioError> {
     let _com = ComMta::new()?;
@@ -233,11 +257,13 @@ fn capture_loop(
 
     let (mut client, mut capture) = init_wasapi(endpoint, &event, &format)?;
 
-    // Sized for the worst-case write: 1-second silence-gap backfill.
+    // One second of zeros, reused as the backfill chunk.
     let silence = vec![0u8; (SAMPLE_RATE as usize) * BYTES_PER_FRAME];
 
-    // None = next write starts fresh (no silence-gap backfill).
-    let mut last_device_pos: Option<u64> = None;
+    // Frames written so far. Loopback emits nothing while the system mix
+    // is silent, so gaps are backfilled to keep this tracking the master
+    // clock — the same wall-clock reference the video PTS uses.
+    let mut frames_written: u64 = 0;
     // Rising edge of paused→running: drop the first post-resume packet
     // (the WASAPI ring straddles the resume click).
     let mut was_paused = false;
@@ -269,15 +295,15 @@ fn capture_loop(
             let mut data: *mut u8 = ptr::null_mut();
             let mut got_frames: u32 = 0;
             let mut flags: u32 = 0;
-            let mut device_pos: u64 = 0;
             // SAFETY: all out-params provided; success transfers buffer
-            // ownership until the paired ReleaseBuffer below.
+            // ownership until the paired ReleaseBuffer below. The device
+            // position is unused — the master clock drives alignment.
             match unsafe {
                 capture.GetBuffer(
                     &raw mut data,
                     &raw mut got_frames,
                     &raw mut flags,
-                    Some(&raw mut device_pos),
+                    None,
                     None,
                 )
             } {
@@ -292,11 +318,10 @@ fn capture_loop(
             let write_forward = !paused.load(Ordering::Acquire);
 
             if (flags & FLAG_DISCONTINUITY) != 0 {
-                // Ring overflowed — treat as fresh start so the silence
-                // backfill below doesn't invent gigabytes from a stale
-                // anchor.
+                // Ring overflowed — WASAPI dropped frames. The clock-based
+                // backfill below closes the resulting gap with silence on
+                // this packet, so there is no anchor to reset.
                 tracing::warn!("audio: WASAPI reported data discontinuity");
-                last_device_pos = None;
             }
 
             if write_forward {
@@ -309,31 +334,30 @@ fn capture_loop(
                     continue;
                 }
 
-                // Backfill any silence the loopback skipped (it emits
-                // zero frames while the system mix is silent). Cap at
-                // 1 s so a stale device_pos can't synthesise minutes.
-                if let Some(last) = last_device_pos {
-                    let expected = last + u64::from(got_frames);
-                    if device_pos > expected {
-                        let gap = (device_pos - expected).min(u64::from(SAMPLE_RATE));
-                        let bytes = (gap as usize) * BYTES_PER_FRAME;
-                        let _ = writer.write_all(&silence[..bytes]);
-                    }
+                // Backfill whatever silence the loopback skipped so the
+                // file length tracks the master clock. Reserve this
+                // packet's own frames — they carry audio ending ~now, so
+                // they land at the tail of the caught-up file.
+                let backfill = clock_frames(clock)
+                    .saturating_sub(frames_written)
+                    .saturating_sub(u64::from(got_frames));
+                if backfill > 0 {
+                    write_silence(&mut writer, &silence, backfill);
+                    frames_written += backfill;
                 }
-                let bytes = (got_frames as usize) * BYTES_PER_FRAME;
+
                 if muted.load(Ordering::Acquire) || (flags & FLAG_SILENT) != 0 || data.is_null() {
-                    let n = bytes.min(silence.len());
-                    let _ = writer.write_all(&silence[..n]);
+                    write_silence(&mut writer, &silence, u64::from(got_frames));
                 } else {
+                    let bytes = (got_frames as usize) * BYTES_PER_FRAME;
                     // SAFETY: WASAPI contract — `data` valid for `bytes`
                     // bytes until ReleaseBuffer.
                     let src = unsafe { slice::from_raw_parts(data, bytes) };
                     let _ = writer.write_all(src);
                 }
-                last_device_pos = Some(device_pos);
+                frames_written += u64::from(got_frames);
             } else {
                 // Paused: drain WASAPI without writing.
-                last_device_pos = None;
                 was_paused = true;
             }
 
@@ -356,7 +380,6 @@ fn capture_loop(
                 Ok((new_client, new_capture)) => {
                     client = new_client;
                     capture = new_capture;
-                    last_device_pos = None;
                     tracing::info!(?endpoint, "audio: reconnected");
                 }
                 Err(e) => {
@@ -370,6 +393,13 @@ fn capture_loop(
     // SAFETY: Stop is documented thread-safe + idempotent.
     let _ = unsafe { client.Stop() };
     let _ = unsafe { SetEvent(event.raw()) };
+    // Pad trailing silence up to the clock so the audio length matches
+    // the video's effective duration; otherwise ffmpeg's `-shortest`
+    // would clip the video's silent tail.
+    let backfill = clock_frames(clock).saturating_sub(frames_written);
+    if backfill > 0 {
+        write_silence(&mut writer, &silence, backfill);
+    }
     if let Err(e) = writer.flush() {
         tracing::error!(error = %e, "audio: flush on stop");
     }

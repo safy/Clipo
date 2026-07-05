@@ -336,12 +336,14 @@ fn run_pipeline(flags: Flags, cfg: VideoConfig, crop_w: u32, crop_h: u32) -> Res
         sys_pcm_path.as_ref(),
         &flags.paused,
         &flags.audio_muted,
+        &flags.clock,
     );
     let mic_audio = spawn_audio(
         AudioEndpoint::Microphone,
         mic_pcm_path.as_ref(),
         &flags.paused,
         &flags.mic_muted,
+        &flags.clock,
     );
 
     // Hardware encoder when allowed, with a graceful HRESULT fallback to software
@@ -500,13 +502,14 @@ fn spawn_audio(
     pcm_path: Option<&PathBuf>,
     paused: &Arc<AtomicBool>,
     muted: &Arc<AtomicBool>,
+    clock: &Arc<MasterClock>,
 ) -> Option<AudioCapture> {
     let path = pcm_path?.clone();
     let label = match endpoint {
         AudioEndpoint::SystemLoopback => "system audio",
         AudioEndpoint::Microphone => "microphone",
     };
-    match AudioCapture::start(endpoint, path, paused.clone(), muted.clone()) {
+    match AudioCapture::start(endpoint, path, paused.clone(), muted.clone(), clock.clone()) {
         Ok(a) => {
             tracing::info!("recording: {label} capture started");
             Some(a)
