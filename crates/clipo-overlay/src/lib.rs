@@ -194,15 +194,23 @@ impl Overlay {
     }
 
     pub fn hide_recording_indicator(&self) {
-        let mut g = self.inner.lock();
-        if !g.visible {
-            return;
-        }
+        // Read the handle and clear the flag BEFORE the blocking send. Holding
+        // the lock across SendMessageW is a deadlock: while it blocks, Windows
+        // keeps dispatching messages *sent* to this thread, and a handler that
+        // reaches back in here (or into `toggle`) would wait on a non-reentrant
+        // mutex its own thread already owns.
+        let hwnd = {
+            let mut g = self.inner.lock();
+            if !g.visible {
+                return;
+            }
+            g.visible = false;
+            g.hwnd
+        };
         // SAFETY: cross-thread marshalled by SendMessageW.
         unsafe {
-            SendMessageW(g.hwnd, WM_OVERLAY_RECORDING_END, Some(WPARAM(0)), Some(LPARAM(0)));
+            SendMessageW(hwnd, WM_OVERLAY_RECORDING_END, Some(WPARAM(0)), Some(LPARAM(0)));
         }
-        g.visible = false;
     }
 
     fn send(&self, msg: u32, wparam: usize) {

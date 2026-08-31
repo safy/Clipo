@@ -576,11 +576,23 @@ msgstr "{} 単語 · {} 文字"
 msgid "Software encoder (compatibility)"
 msgstr "ソフトウェアエンコーダー（互換性）"
 
-msgid "Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."
-msgstr "GPU の代わりに CPU でエンコードします。低速で品質はやや低下しますが、ハードウェアエンコーダーが不安定な環境でも動作します。録画がクラッシュすると自動的に有効になります。"
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "GPUエンコーダーが不安定なときはCPUを使用。クラッシュ後は自動で有効化。"
 
 msgid "Record"
 msgstr "録画"
 
 msgid "Copied!"
 msgstr "コピーしました！"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "すべてのショートカットが既定の組み合わせに戻ります。他の設定は変更されません。"
+
+msgid "Zoom out"
+msgstr "縮小"
+
+msgid "Zoom in"
+msgstr "拡大"
+
+msgid "Fit to window"
+msgstr "ウィンドウに合わせる"

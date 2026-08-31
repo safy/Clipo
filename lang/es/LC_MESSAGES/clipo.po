@@ -573,11 +573,23 @@ msgstr "{} palabras · {} caracteres"
 msgid "Software encoder (compatibility)"
 msgstr "Codificador por software (compatibilidad)"
 
-msgid "Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."
-msgstr "Codifica en la CPU en lugar de la GPU. Más lento y con calidad ligeramente inferior, pero funciona cuando el codificador por hardware es inestable. Se activa automáticamente si una grabación falla."
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "Usa la CPU cuando el codificador de GPU falla; se activa solo tras un fallo."
 
 msgid "Record"
 msgstr "Grabar"
 
 msgid "Copied!"
 msgstr "¡Copiado!"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "Todos los atajos vuelven a su combinación predeterminada. Las demás preferencias no se ven afectadas."
+
+msgid "Zoom out"
+msgstr "Alejar"
+
+msgid "Zoom in"
+msgstr "Acercar"
+
+msgid "Fit to window"
+msgstr "Ajustar a la ventana"

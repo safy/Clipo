@@ -576,11 +576,23 @@ msgstr "{} كلمة · {} حرف"
 msgid "Software encoder (compatibility)"
 msgstr "مُرمِّز برمجي (التوافق)"
 
-msgid "Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."
-msgstr "يُرمّز باستخدام المعالج بدلاً من كرت الرسوميات. أبطأ وبجودة أقل قليلاً، لكنه يعمل عندما يكون المُرمّز العتادي غير مستقر. يُفعَّل تلقائياً إذا تعطّل التسجيل."
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "يستخدم المعالج عند عدم استقرار مُرمِّز كرت الشاشة؛ ويُفعَّل تلقائيًا بعد التعطل."
 
 msgid "Record"
 msgstr "تسجيل"
 
 msgid "Copied!"
 msgstr "تم النسخ!"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "تعود كل الاختصارات إلى تركيبتها الافتراضية. لا تتأثر التفضيلات الأخرى."
+
+msgid "Zoom out"
+msgstr "تصغير"
+
+msgid "Zoom in"
+msgstr "تكبير"
+
+msgid "Fit to window"
+msgstr "ملاءمة النافذة"

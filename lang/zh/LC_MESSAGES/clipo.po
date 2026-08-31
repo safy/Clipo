@@ -576,11 +576,23 @@ msgstr "{} 个词 · {} 个字符"
 msgid "Software encoder (compatibility)"
 msgstr "软件编码器（兼容）"
 
-msgid "Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."
-msgstr "使用 CPU 而非 GPU 进行编码。速度较慢、画质略低，但在硬件编码器不稳定时仍可工作。录制崩溃时会自动启用。"
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "GPU 编码器不稳定时改用 CPU；崩溃后会自动开启。"
 
 msgid "Record"
 msgstr "录制"
 
 msgid "Copied!"
 msgstr "已复制！"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "所有快捷键将恢复为默认组合。其他偏好设置不受影响。"
+
+msgid "Zoom out"
+msgstr "缩小"
+
+msgid "Zoom in"
+msgstr "放大"
+
+msgid "Fit to window"
+msgstr "适应窗口"

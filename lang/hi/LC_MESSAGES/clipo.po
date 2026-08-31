@@ -576,11 +576,23 @@ msgstr "{} शब्द · {} वर्ण"
 msgid "Software encoder (compatibility)"
 msgstr "सॉफ़्टवेयर एन्कोडर (संगतता)"
 
-msgid "Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."
-msgstr "GPU के बजाय CPU पर एन्कोड करता है। धीमा और थोड़ी कम गुणवत्ता, लेकिन जहाँ हार्डवेयर एन्कोडर अस्थिर हो वहाँ काम करता है। रिकॉर्डिंग क्रैश होने पर अपने आप चालू हो जाता है।"
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "GPU एन्कोडर अस्थिर होने पर CPU का उपयोग; क्रैश के बाद स्वतः चालू।"
 
 msgid "Record"
 msgstr "रिकॉर्ड"
 
 msgid "Copied!"
 msgstr "कॉपी किया गया!"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "सभी शॉर्टकट अपने डिफ़ॉल्ट संयोजन पर लौट आएंगे। अन्य प्राथमिकताएँ अप्रभावित रहेंगी।"
+
+msgid "Zoom out"
+msgstr "ज़ूम आउट"
+
+msgid "Zoom in"
+msgstr "ज़ूम इन"
+
+msgid "Fit to window"
+msgstr "विंडो में फ़िट करें"

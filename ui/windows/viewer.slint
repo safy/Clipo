@@ -9,9 +9,33 @@ component BarBtn inherits IconButton {
     on-dark: true;
 }
 
+// One control in the floating zoom cluster: a round icon button on the dark
+// stage, matching the browse chevrons' treatment.
+component ZoomBtn inherits Rectangle {
+    in property <image> icon;
+    in property <string> a11y-label;
+    callback clicked;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background: zt.has-hover ? #ffffff26 : transparent;
+    accessible-role: button;
+    accessible-label: root.a11y-label;
+    accessible-action-default => { root.clicked(); }
+    Icon {
+        source: root.icon;
+        color: white;
+        size: 16px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    zt := Clickable { clicked => { root.clicked(); } }
+}
+
 // Lightbox-style viewer: a fixed 48px top bar + a stage that fills the rest and
-// centers the media. The photo is sized from its native pixels (never
-// upscaled). Left/Right arrows browse, Esc closes.
+// centers the media. At fit the photo is never upscaled past native; scroll
+// zooms toward the cursor, drag pans while zoomed, +/- and 0 zoom by keyboard,
+// and double-click toggles fit↔100%. Left/Right arrows browse, Esc closes.
 // Video isn't playable in Slint, so .mp4 shows a placeholder.
 export component ViewerWindow inherits Window {
     no-frame: true;
@@ -56,8 +80,18 @@ export component ViewerWindow inherits Window {
             if (event.text == Key.Escape) { root.dismiss(); }
             if (event.text == Key.LeftArrow) { root.prev(); }
             if (event.text == Key.RightArrow) { root.next(); }
+            // Zoom: +/- step, 0 back to fit — all centred on the stage.
+            if (event.text == "+" || event.text == "=") { stage.zoom-at(stage.zoom * 1.25, stage.width / 2, stage.avail-h / 2); }
+            if (event.text == "-") { stage.zoom-at(stage.zoom * 0.8, stage.width / 2, stage.avail-h / 2); }
+            if (event.text == "0") { stage.zoom-at(1.0, stage.width / 2, stage.avail-h / 2); }
             accept
         }
+    }
+    // A new image (browse prev/next) resets zoom + pan to fit.
+    changed-media-guard := Rectangle {
+        width: 0px;
+        property <image> m: root.media;
+        changed m => { stage.zoom = 1.0; stage.pan-x = 0px; stage.pan-y = 0px; }
     }
     WindowShell {
         bg: #0b0b0b;
@@ -96,37 +130,92 @@ export component ViewerWindow inherits Window {
                 VerticalLayout { alignment: center; BarBtn { icon: Icons.close; danger: true; a11y-label: @tr("Close"); clicked => { root.dismiss(); } } }
             }
         }
-        // Stage: fills the rest, centers the media.
-        Rectangle {
-            // Photo size = native pixels scaled to fit the available box (web
-            // stage padding: 0 top, 24 bottom, 80 sides), but NEVER upscaled past
-            // native — mirrors the web's max-width/height:100%, so small captures
-            // float with margins instead of stretching to the edges. We draw a
-            // clipped card at that exact size so the 6px corners + drop shadow
-            // round the image (Slint can't round a contain-fit Image directly).
+        // Stage: fills the rest, centers the media, and hosts zoom + pan.
+        stage := Rectangle {
+            clip: true; // a zoomed-in image stays inside the stage, off the top bar
+            // Fit box (web stage padding: 0 top, 24 bottom, 80 sides). The photo is
+            // sized from its native pixels and NEVER upscaled past native at fit —
+            // small captures float with margins. `zoom` (1 = fit) scales up from
+            // there; `pan` offsets the image while zoomed. A clipped card at the
+            // exact size rounds the corners (Slint can't round a contain-fit Image).
             property <length> avail-w: self.width - 160px;
             property <length> avail-h: self.height - 24px;
-            property <float> scale: min(1.0, min(
-                self.avail-w / max(root.media.width * 1px, 1px),
-                self.avail-h / max(root.media.height * 1px, 1px)));
-            property <length> img-w: root.media.width * 1px * self.scale;
-            property <length> img-h: root.media.height * 1px * self.scale;
-            // Double-click toggles fullscreen (maximize/restore) — the standard
-            // image-viewer gesture. Sits behind the media card and chevrons (which
-            // consume their own clicks), so it only catches clicks on the stage.
-            TouchArea {
+            property <length> nat-w: max(root.media.width * 1px, 1px);
+            property <length> nat-h: max(root.media.height * 1px, 1px);
+            property <float> fit: min(1.0, min(self.avail-w / self.nat-w, self.avail-h / self.nat-h));
+            property <float> zoom: 1.0;                 // user multiplier over fit
+            property <float> eff: self.fit * self.zoom; // absolute scale vs native
+            property <float> max-zoom: 16.0 / max(self.fit, 0.02); // cap ≈1600% native
+            property <length> iw: self.nat-w * self.eff;
+            property <length> ih: self.nat-h * self.eff;
+            property <length> pan-x;
+            property <length> pan-y;
+            property <length> start-pan-x; // pan snapshot at press, for dragging
+            property <length> start-pan-y;
+            // Clamp pan so the image can't be dragged fully off the stage.
+            property <length> max-pan-x: max(0px, (self.iw - self.width) / 2);
+            property <length> max-pan-y: max(0px, (self.ih - self.avail-h) / 2);
+            property <length> cpan-x: max(-self.max-pan-x, min(self.max-pan-x, self.pan-x));
+            property <length> cpan-y: max(-self.max-pan-y, min(self.max-pan-y, self.pan-y));
+            property <length> img-x: (self.width - self.iw) / 2 + self.cpan-x;
+            property <length> img-y: (self.height - 24px - self.ih) / 2 + self.cpan-y;
+
+            pure function clampz(nz: float) -> float {
+                return max(1.0, min(self.max-zoom, nz));
+            }
+            // Zoom to `nz` (a fit-multiplier) keeping the point (cx,cy) fixed on
+            // screen — the "zoom toward the cursor" gesture. Sets pan from the OLD
+            // zoom first, then commits the new zoom; snaps back to centred at fit.
+            function zoom-at(nz: float, cx: length, cy: length) {
+                self.pan-x = cx - (cx - self.img-x) * (self.clampz(nz) / self.zoom) - (self.width - self.nat-w * self.fit * self.clampz(nz)) / 2;
+                self.pan-y = cy - (cy - self.img-y) * (self.clampz(nz) / self.zoom) - (self.height - 24px - self.nat-h * self.fit * self.clampz(nz)) / 2;
+                self.zoom = self.clampz(nz);
+                if (self.zoom <= 1.0) { self.pan-x = 0px; self.pan-y = 0px; }
+            }
+
+            // Behind the media card and chevrons (which consume their own clicks),
+            // so it catches scroll/drag anywhere over the photo. Scroll = zoom to
+            // cursor · drag = pan while zoomed · double-click = toggle fit↔100%.
+            ta := TouchArea {
                 width: 100%;
                 height: 100%;
-                double-clicked => { root.maximize(); }
+                mouse-cursor: (!root.is-video && stage.zoom > 1.0) ? MouseCursor.grab : MouseCursor.default;
+                scroll-event(e) => {
+                    if (!root.is-video) {
+                        stage.zoom-at(stage.zoom * (e.delta-y > 0px ? 1.15 : 0.87), self.mouse-x, self.mouse-y);
+                    }
+                    accept
+                }
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        stage.start-pan-x = stage.pan-x;
+                        stage.start-pan-y = stage.pan-y;
+                    }
+                }
+                moved => {
+                    if (!root.is-video && stage.zoom > 1.0) {
+                        stage.pan-x = stage.start-pan-x + (self.mouse-x - self.pressed-x);
+                        stage.pan-y = stage.start-pan-y + (self.mouse-y - self.pressed-y);
+                    }
+                }
+                double-clicked => {
+                    if (root.is-video) {
+                        root.maximize();
+                    } else {
+                        stage.zoom-at(stage.zoom > 1.01 ? 1.0 : max(2.0, 1.0 / stage.fit), self.mouse-x, self.mouse-y);
+                    }
+                }
             }
             if !root.is-video: Rectangle {
-                width: parent.img-w;
-                height: parent.img-h;
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - 24px - self.height) / 2;
-                border-radius: Theme.radius-sm;
+                width: stage.iw;
+                height: stage.ih;
+                x: stage.img-x;
+                y: stage.img-y;
+                // Rounded card + shadow while it floats at fit; sharp + flat once
+                // zoomed past the viewport (corners/shadow would just clip oddly).
+                border-radius: stage.zoom > 1.0 ? 0px : Theme.radius-sm;
                 clip: true;
-                drop-shadow-blur: 64px;
+                drop-shadow-blur: stage.zoom > 1.0 ? 0px : 64px;
                 drop-shadow-offset-y: 16px;
                 drop-shadow-color: #00000099;
                 Image {
@@ -150,6 +239,59 @@ export component ViewerWindow inherits Window {
                         background: ob.has-hover ? Theme.accent-hover : Theme.accent;
                         Text { text: @tr("Open externally"); color: white; font-size: Theme.text-small; }
                         ob := Clickable { clicked => { root.open-external(); } }
+                    }
+                }
+            }
+            // Zoom cluster, bottom-right of the stage (bottom-centre belongs to
+            // the upload pill). Always on for a photo, not hover-revealed: its
+            // job is to announce that zoom exists at all, and a control you must
+            // already suspect is there to make it appear cannot do that. Scroll,
+            // drag and +/-/0 keep working with or without it. Absolute x/y so it
+            // never feeds the layout that sizes the stage.
+            if !root.is-video: Rectangle {
+                x: parent.width - self.width - 16px;
+                y: parent.height - self.height - 16px;
+                width: 130px;
+                height: 38px;
+                border-radius: 19px;
+                background: #000000aa;
+                HorizontalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    spacing: 2px;
+                    VerticalLayout {
+                        alignment: center;
+                        zout := ZoomBtn {
+                            icon: Icons.minimize;
+                            a11y-label: @tr("Zoom out");
+                            clicked => { stage.zoom-at(stage.zoom * 0.8, stage.width / 2, stage.avail-h / 2); }
+                        }
+                    }
+                    // The live scale against the photo's native pixels; click to
+                    // fall back to fit, the way every viewer's zoom readout does.
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: Theme.radius-sm;
+                        background: zpct.has-hover ? #ffffff26 : transparent;
+                        accessible-role: button;
+                        accessible-label: @tr("Fit to window");
+                        accessible-action-default => { stage.zoom-at(1.0, stage.width / 2, stage.avail-h / 2); }
+                        Text {
+                            text: "\{Math.round(stage.eff * 100)}%";
+                            color: white;
+                            font-size: Theme.text-small;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        zpct := Clickable { clicked => { stage.zoom-at(1.0, stage.width / 2, stage.avail-h / 2); } }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        zin := ZoomBtn {
+                            icon: Icons.plus;
+                            a11y-label: @tr("Zoom in");
+                            clicked => { stage.zoom-at(stage.zoom * 1.25, stage.width / 2, stage.avail-h / 2); }
+                        }
                     }
                 }
             }

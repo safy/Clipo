@@ -576,11 +576,23 @@ msgstr "{}개 단어 · {}자"
 msgid "Software encoder (compatibility)"
 msgstr "소프트웨어 인코더 (호환성)"
 
-msgid "Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."
-msgstr "GPU 대신 CPU로 인코딩합니다. 느리고 품질이 약간 낮지만 하드웨어 인코더가 불안정할 때도 작동합니다. 녹화가 충돌하면 자동으로 켜집니다."
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "GPU 인코더가 불안정할 때 CPU를 사용하며, 충돌 후 자동으로 켜집니다."
 
 msgid "Record"
 msgstr "녹화"
 
 msgid "Copied!"
 msgstr "복사됨!"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "모든 단축키가 기본 조합으로 돌아갑니다. 다른 설정은 변경되지 않습니다."
+
+msgid "Zoom out"
+msgstr "축소"
+
+msgid "Zoom in"
+msgstr "확대"
+
+msgid "Fit to window"
+msgstr "창에 맞추기"

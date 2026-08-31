@@ -204,6 +204,64 @@ component ShortcutRow inherits Rectangle {
     }
 }
 
+// Confirmation for an action that cannot be undone: what it will do, then a
+// button that names it. Every reset in this window routes through here, so the
+// app asks the same way twice — and a stray double-click can no longer both arm
+// and fire the action, as a two-step button lets it. Backdrop click or Esc backs
+// out; the destructive button is never the one the pointer rests on.
+component ConfirmDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <string> confirm-label;
+    callback confirmed();
+    callback cancelled();
+    width: 100%;
+    height: 100%;
+    background: #00000099;
+    TouchArea { clicked => { root.cancelled(); } }
+    Rectangle {
+        width: 420px;
+        height: card.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.surface-0;
+        border-radius: Theme.radius-xl;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+        drop-shadow-blur: 32px;
+        drop-shadow-color: #00000066;
+        // Swallow clicks inside the card so they don't dismiss via the backdrop.
+        TouchArea { }
+        card := VerticalLayout {
+            padding: 20px;
+            spacing: 10px;
+            Text { text: root.title; color: Theme.fg; font-size: Theme.text-title; font-weight: 600; wrap: word-wrap; }
+            Text { text: root.body; color: Theme.fg-subtle; font-size: Theme.text-small; wrap: word-wrap; }
+            HorizontalLayout {
+                padding-top: 6px;
+                spacing: 8px;
+                Rectangle { }
+                Rectangle {
+                    width: cnl.width + 24px;
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    background: cnt.has-hover ? Theme.surface-2 : transparent;
+                    cnl := Text { text: @tr("Cancel"); color: Theme.fg-muted; font-size: Theme.text-small; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                    cnt := TouchArea { mouse-cursor: pointer; clicked => { root.cancelled(); } }
+                }
+                Rectangle {
+                    width: cfl.width + 26px;
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    background: cft2.has-hover ? Theme.danger.darker(0.2) : Theme.danger;
+                    cfl := Text { text: root.confirm-label; color: white; font-size: Theme.text-small; font-weight: 600; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                    cft2 := TouchArea { mouse-cursor: pointer; clicked => { root.confirmed(); } }
+                }
+            }
+        }
+    }
+}
+
 export component SettingsWindow inherits Window {
     no-frame: true;
     title: "Clipo · Settings";
@@ -297,7 +355,9 @@ export component SettingsWindow inherits Window {
     in property <string> app-version;
     in property <string> app-commit;
     in property <string> app-commit-date;
-    in-out property <bool> reset-armed; // two-step factory reset
+    // Which reset the confirmation dialog is asking about: 0 none · 1 shortcuts
+    // · 2 every preference.
+    in-out property <int> confirm-kind;
     // Update state, localized in-UI (set as a code, not a pre-built sentence, so
     // @tr applies): 0 idle · 1 checking · 2 up-to-date · 3 available · 4 check
     // failed · 5 downloading · 6 install failed.
@@ -315,7 +375,9 @@ export component SettingsWindow inherits Window {
                     root.recording = -1;
                 }
             } else if (event.text == Key.Escape) {
-                if (root.upload-editing) {
+                if (root.confirm-kind != 0) {
+                    root.confirm-kind = 0;
+                } else if (root.upload-editing) {
                     root.upload-editing = false;
                 } else {
                     root.dismiss();
@@ -360,6 +422,7 @@ export component SettingsWindow inherits Window {
             Rectangle {
                 horizontal-stretch: 1;
                 if root.tab == 0: SettingsPane {
+                    title: @tr("General");
                 Rectangle {
                     VerticalLayout {
                         padding-left: 2px;
@@ -413,20 +476,21 @@ export component SettingsWindow inherits Window {
                 SettingRow { title: @tr("Launch Clipo at system startup"); subtitle: @tr("Clipo lives in the system tray. With this on, it starts automatically at login."); on <=> root.autostart; toggled(v) => { root.toggle-autostart(v); } }
                 Rectangle { height: 1px; background: Theme.border-subtle; }
                 SettingRow { title: @tr("Open images with Clipo"); subtitle: @tr("Add Clipo to the \"Open with\" menu for images"); on <=> root.open-with-images; toggled(v) => { root.toggle-open-with(v); } }
+                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Row {
+                    title: @tr("Tray icon left-click");
+                    subtitle: @tr("What a left-click on the tray icon does. Right-click always opens the menu.");
+                    Dropdown {
+                        options: [@tr("Area"), @tr("Fullscreen"), @tr("Menu"), @tr("Timer"), @tr("Record")];
+                        current <=> root.tray-left-click;
+                        changed(i) => { root.set-tray-left-click(i); }
+                    }
+                }
                 }
             }
             if root.tab == 5: SettingsPane {
+                title: @tr("Capture");
                 Card {
-                    Row {
-                        title: @tr("Tray icon left-click");
-                        subtitle: @tr("What a left-click on the tray icon does. Right-click always opens the menu.");
-                        Dropdown {
-                            options: [@tr("Area"), @tr("Fullscreen"), @tr("Menu"), @tr("Timer"), @tr("Record")];
-                            current <=> root.tray-left-click;
-                            changed(i) => { root.set-tray-left-click(i); }
-                        }
-                    }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
                     Row {
                         title: @tr("Capture timer");
                         subtitle: @tr("Countdown before a timed capture.");
@@ -453,6 +517,7 @@ export component SettingsWindow inherits Window {
                 }
             }
             if root.tab == 1: SettingsPane {
+                title: @tr("Storage");
                 Card {
                 Row {
                     title: @tr("Captures folder");
@@ -531,6 +596,7 @@ export component SettingsWindow inherits Window {
                 }
             }
             if root.tab == 2: SettingsPane {
+                title: @tr("Recording");
                 Card {
                     SettingRow { title: @tr("Capture system audio"); subtitle: @tr("Records system sound; off makes a silent MP4."); on <=> root.rec-audio; toggled(v) => { root.toggle-rec-audio(v); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
@@ -563,10 +629,11 @@ export component SettingsWindow inherits Window {
                     SettingRow { title: @tr("Record the cursor"); subtitle: @tr("Include the mouse pointer in the recording."); on <=> root.rec-cursor; toggled(v) => { root.toggle-record-cursor(v); } }
                     SettingRow { title: @tr("Show mouse clicks"); subtitle: @tr("Marks each click with a brief ring while recording — handy for demos."); on <=> root.highlight-cursor; toggled(v) => { root.toggle-highlight-cursor(v); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    SettingRow { title: @tr("Software encoder (compatibility)"); subtitle: @tr("Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."); on <=> root.rec-software; toggled(v) => { root.toggle-rec-software(v); } }
+                    SettingRow { title: @tr("Software encoder (compatibility)"); subtitle: @tr("Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."); on <=> root.rec-software; toggled(v) => { root.toggle-rec-software(v); } }
                 }
             }
             if root.tab == 3: SettingsPane {
+                title: @tr("Shortcuts");
                 spacing: 8px;
                 HorizontalLayout {
                     spacing: 8px;
@@ -584,7 +651,7 @@ export component SettingsWindow inherits Window {
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
                         }
-                        rt := TouchArea { mouse-cursor: pointer; clicked => { root.reset-shortcuts(); } }
+                        rt := TouchArea { mouse-cursor: pointer; clicked => { root.confirm-kind = 1; } }
                     }
                 }
                 Card {
@@ -692,18 +759,8 @@ export component SettingsWindow inherits Window {
                             height: 32px;
                             border-radius: Theme.radius-sm;
                             background: rst.has-hover ? Theme.surface-3 : Theme.surface-2;
-                            rs := Text { text: root.reset-armed ? @tr("Click to confirm") : @tr("Restore defaults"); color: root.reset-armed ? Theme.danger : Theme.fg; font-size: Theme.text-small; font-weight: root.reset-armed ? 600 : 400; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
-                            rst := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    if (root.reset-armed) {
-                                        root.reset-all();
-                                        root.reset-armed = false;
-                                    } else {
-                                        root.reset-armed = true;
-                                    }
-                                }
-                            }
+                            rs := Text { text: @tr("Restore defaults"); color: Theme.fg; font-size: Theme.text-small; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+                            rst := TouchArea { mouse-cursor: pointer; clicked => { root.confirm-kind = 2; } }
                         }
                     }
                 }
@@ -804,6 +861,24 @@ export component SettingsWindow inherits Window {
                 }
             }
         }
+        }
+        // Confirmation for both resets. Titles, the long body and the buttons
+        // reuse strings the window already ships, so nothing lands untranslated.
+        if root.confirm-kind != 0: ConfirmDialog {
+            title: root.confirm-kind == 1 ? @tr("Restore defaults") : @tr("Reset settings");
+            body: root.confirm-kind == 1
+                ? @tr("Every shortcut goes back to its default combination. Other preferences are unaffected.")
+                : @tr("Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures.");
+            confirm-label: @tr("Restore defaults");
+            cancelled => { root.confirm-kind = 0; }
+            confirmed => {
+                if (root.confirm-kind == 1) {
+                    root.reset-shortcuts();
+                } else {
+                    root.reset-all();
+                }
+                root.confirm-kind = 0;
+            }
         }
     }
 }

@@ -22,6 +22,9 @@ use clipo_core::{CapturedImage, Rect};
 use clipo_overlay::{Overlay, OverlayEvent};
 use slint::{ComponentHandle, Model};
 use tray_icon::{Icon, TrayIconBuilder, TrayIconEvent};
+use windows::Win32::System::Com::{
+    CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetSystemMetrics, IsWindowVisible, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL,
@@ -124,23 +127,39 @@ fn present_capture(
 }
 
 /// Open a file in the OS default app (no console flash, unlike `cmd start`).
+/// Off the UI thread: ShellExecuteW delegates to COM activation, DDE and any
+/// shell extension the machine has installed, so how long it takes is not ours
+/// to predict — on the UI thread a slow one freezes every Clipo window.
 fn open_in_default_app(path: &Path) {
-    let file = windows::core::HSTRING::from(path.to_string_lossy().as_ref());
-    // SAFETY: `file` outlives the call; ShellExecuteW only reads the pointers.
-    unsafe {
-        ShellExecuteW(
-            None,
-            windows::core::w!("open"),
-            windows::core::PCWSTR(file.as_ptr()),
-            windows::core::PCWSTR::null(),
-            windows::core::PCWSTR::null(),
-            SW_SHOWNORMAL,
-        );
-    }
+    let path = path.to_path_buf();
+    std::thread::spawn(move || {
+        // SAFETY: the STA init is paired with CoUninitialize below (shell
+        // extensions require an apartment); `file` outlives the call and
+        // ShellExecuteW only reads the pointers.
+        unsafe {
+            let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+            let file = windows::core::HSTRING::from(path.to_string_lossy().as_ref());
+            ShellExecuteW(
+                None,
+                windows::core::w!("open"),
+                windows::core::PCWSTR(file.as_ptr()),
+                windows::core::PCWSTR::null(),
+                windows::core::PCWSTR::null(),
+                SW_SHOWNORMAL,
+            );
+            if com.is_ok() {
+                CoUninitialize();
+            }
+        }
+    });
 }
 
-/// Native folder picker for the capture-folder setting (blocking, UI thread).
+/// Native folder picker for the capture-folder setting. Modal by nature: it
+/// parks the event loop until the user answers, so it announces that as a
+/// deliberate block — otherwise a relaunch while the dialog is open would read
+/// the parked UI thread as a hang and replace this instance.
 fn pick_folder() -> Option<PathBuf> {
+    let _modal = single_instance::ModalGuard::enter();
     rfd::FileDialog::new()
         .set_title("Choose capture folder")
         .pick_folder()
@@ -439,8 +458,28 @@ macro_rules! wire_drag {
     }};
 }
 
+/// Widest the Settings window opens (logical px); `show_fitted` derives its
+/// height from this and shrinks both to fit a smaller work area.
+const SETTINGS_MAX_W: f32 = 850.0;
+
+/// Windowed size of the History gallery (logical px), used both to open it and
+/// to restore it from maximized — the two must agree. The width is what decides
+/// the column count: the grid fits `floor((width - 64 + 12) / 252)` cards per
+/// row, so 1100 is the first comfortable size that lands on four.
+const HISTORY_W: f32 = 1100.0;
+const HISTORY_H: f32 = 680.0;
+
 /// Handler for a second launch forwarded over the single-instance pipe.
 type ReopenFn = Box<dyn Fn(Option<PathBuf>)>;
+
+/// Finishes a stopped recording once its file is complete: poster frame, stash
+/// the path, show the actions panel. Installed in `main` (it needs UI-thread
+/// state) and called from the recorder's worker thread via the event loop.
+type RecordingDoneFn = Box<dyn Fn(PathBuf, Rect)>;
+
+thread_local! {
+    static RECORDING_DONE: RefCell<Option<RecordingDoneFn>> = const { RefCell::new(None) };
+}
 
 thread_local! {
     // Set once the windows exist. A later launch, forwarded over the
@@ -469,7 +508,7 @@ fn open_editor_lazy(state: &Rc<RefCell<EditorState>>, path: PathBuf) {
 fn open_history(h: &HistoryWindow) {
     let maximized = load_settings().history_maximized;
     h.set_is_maximized(maximized);
-    show_remembered(h, 820.0, 560.0, maximized);
+    show_remembered(h, HISTORY_W, HISTORY_H, maximized);
 }
 
 thread_local! {
@@ -631,7 +670,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let w = history_w.as_weak();
         move || { if let Some(w) = w.upgrade() { let _ = w.hide(); } }
     });
-    wire_controls!(history_w, 820.0, 560.0, |maximized: bool| {
+    wire_controls!(history_w, HISTORY_W, HISTORY_H, |maximized: bool| {
         let mut s = load_settings();
         s.history_maximized = maximized;
         save_settings(&s);
@@ -1118,31 +1157,18 @@ fn main() -> Result<(), slint::PlatformError> {
             if let Some(s) = sw.upgrade() {
                 hk.borrow_mut().refresh();
                 s.set_sc_conflicts(shortcut_conflicts(&hk.borrow()));
-                show_fitted(&s, 960.0);
+                show_fitted(&s, SETTINGS_MAX_W);
             }
         }
     });
 
-    // Stop → finalise the mp4, grab a poster frame, show the actions panel.
-    rec_bar.on_stop({
-        let bar = rec_bar.as_weak();
-        let overlay = overlay.clone();
+    // What happens once a stopped recording is really on disk (see on_stop).
+    {
         let actions = actions_w.as_weak();
-        let recorder = recorder.clone();
         let handle = handle;
         let actions_dismiss = actions_dismiss;
-        let hk = hk_state.clone();
-        move || {
-            if let Some(b) = bar.upgrade() {
-                b.set_active(false);
-                let _ = b.hide();
-            }
-            overlay.hide_recording_indicator();
-            hk.borrow_mut().unregister_recording();
-            if let Some((rec, path, rect)) = recorder.borrow_mut().take() {
-                if let Err(e) = rec.stop() {
-                    tracing::warn!(error = %e, "recording stop");
-                }
+        RECORDING_DONE.with(|slot| {
+            *slot.borrow_mut() = Some(Box::new(move |path: PathBuf, rect: Rect| {
                 // Poster: DXGI is free now; grab one frame of the recorded rect.
                 if let Some(h) = handle.as_ref() {
                     if let Ok(frame) = h.capture_region(rect) {
@@ -1154,11 +1180,45 @@ fn main() -> Result<(), slint::PlatformError> {
                     a.set_thumbnail(slint::Image::load_from_path(&thumb_path(&path)).unwrap_or_default());
                     a.set_is_video(true);
                     a.set_gif_ready(gif_available());
+                    a.set_upload_ready(load_settings().upload_ready());
                     a.set_upload_status(0);
                     show_bottom_right(&a);
                     arm_auto_dismiss(&actions, &actions_dismiss);
                 }
+            }));
+        });
+    }
+
+    // Stop → drop the bar, then finalise the mp4 off-thread.
+    rec_bar.on_stop({
+        let bar = rec_bar.as_weak();
+        let overlay = overlay.clone();
+        let recorder = recorder.clone();
+        let hk = hk_state.clone();
+        move || {
+            if let Some(b) = bar.upgrade() {
+                b.set_active(false);
+                let _ = b.hide();
             }
+            overlay.hide_recording_indicator();
+            hk.borrow_mut().unregister_recording();
+            let Some((rec, path, rect)) = recorder.borrow_mut().take() else { return };
+            // stop() joins the encoder thread, which finalises the mp4 and — with
+            // audio — muxes it through ffmpeg: seconds on a long clip. Doing that
+            // on the UI thread froze every window for the whole mux. Here the app
+            // stays live and the panel appears once the file is actually complete.
+            std::thread::spawn(move || {
+                if let Err(e) = rec.stop() {
+                    tracing::warn!(error = %e, "recording stop");
+                }
+                let _ = slint::invoke_from_event_loop(move || {
+                    RECORDING_DONE.with(|f| {
+                        if let Some(f) = f.borrow().as_ref() {
+                            f(path, rect);
+                        }
+                    });
+                });
+            });
         }
     });
     rec_bar.on_pause_resume({
@@ -1204,6 +1264,10 @@ fn main() -> Result<(), slint::PlatformError> {
         let recorder = recorder.clone();
         move || {
             let Some((rec, path, rect)) = recorder.borrow_mut().take() else { return };
+            // Deliberately blocking, unlike Stop and Discard: the fresh session
+            // cannot open its own DXGI duplication until this one releases it, so
+            // the two halves must stay ordered. Restarts happen early in a take,
+            // where there is barely any clip to finalise.
             let _ = rec.stop();
             let _ = std::fs::remove_file(&path);
             let _ = std::fs::remove_file(thumb_path(&path));
@@ -1229,11 +1293,13 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             overlay.hide_recording_indicator();
             hk.borrow_mut().unregister_recording();
-            if let Some((rec, path, _)) = recorder.borrow_mut().take() {
+            let Some((rec, path, _)) = recorder.borrow_mut().take() else { return };
+            // Same blocking finish as Stop, with nothing to show afterwards.
+            std::thread::spawn(move || {
                 let _ = rec.stop();
                 let _ = std::fs::remove_file(&path);
                 let _ = std::fs::remove_file(thumb_path(&path));
-            }
+            });
         }
     });
     // Drag the bar / windows by their empty chrome.
@@ -1319,7 +1385,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     if let Some(s) = sw.upgrade() {
                         hk.borrow_mut().refresh();
                         s.set_sc_conflicts(shortcut_conflicts(&hk.borrow()));
-                        show_fitted(&s, 960.0);
+                        show_fitted(&s, SETTINGS_MAX_W);
                     }
                 }
                 // Recording controls — forward to the bar's handlers so there's
@@ -1571,15 +1637,26 @@ fn main() -> Result<(), slint::PlatformError> {
             }));
         });
     }
+    // Report back whether the UI thread actually ran the relaunch: a silence here
+    // is how that launch learns this instance is wedged and replaces it.
     ipc_server.run(|msg| {
-        let _ = slint::invoke_from_event_loop(move || {
+        let (done, ran) = std::sync::mpsc::sync_channel(1);
+        if slint::invoke_from_event_loop(move || {
             let media = (!msg.is_empty()).then(|| PathBuf::from(&msg));
             REOPEN.with(|r| {
                 if let Some(f) = r.borrow().as_ref() {
                     f(media);
                 }
             });
-        });
+            let _ = done.send(());
+        })
+        .is_err()
+        {
+            return false;
+        }
+        // A modal dialog parks the loop on purpose: the work above is queued and
+        // runs when it closes, so answer now instead of waiting it out.
+        single_instance::ui_is_modal() || ran.recv_timeout(single_instance::ACK_TIMEOUT).is_ok()
     });
 
     slint::run_event_loop_until_quit()?;

@@ -576,11 +576,23 @@ msgstr "{} слов · {} символов"
 msgid "Software encoder (compatibility)"
 msgstr "Программный кодировщик (совместимость)"
 
-msgid "Encode on the CPU instead of the GPU. Slower and slightly lower quality, but works where the hardware encoder is unstable. Turns on automatically if a recording ever crashes."
-msgstr "Кодирование на ЦП вместо ГП. Медленнее и немного ниже качество, но работает там, где аппаратный кодировщик нестабилен. Включается автоматически, если запись завершилась сбоем."
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "Использует CPU, если кодировщик GPU нестабилен; включается сам после сбоя."
 
 msgid "Record"
 msgstr "Запись"
 
 msgid "Copied!"
 msgstr "Скопировано!"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "Все сочетания клавиш вернутся к значениям по умолчанию. Остальные настройки не изменятся."
+
+msgid "Zoom out"
+msgstr "Уменьшить"
+
+msgid "Zoom in"
+msgstr "Увеличить"
+
+msgid "Fit to window"
+msgstr "Вписать в окно"

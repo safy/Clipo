@@ -7,6 +7,7 @@
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 
 use std::thread;
+use std::time::Duration;
 
 use clipo_core::{CaptureError, CapturedImage, Rect};
 use flume::{Receiver, Sender};
@@ -25,6 +26,12 @@ use windows::Win32::Graphics::Dxgi::{
 use windows::core::Interface;
 
 type CaptureResult = Result<CapturedImage, CaptureError>;
+
+/// Upper bound on one capture round-trip. Callers block on this from the UI
+/// thread, so it must end: set above the worker's own retry budget (~8s of
+/// `AcquireNextFrame` timeouts) and it only fires when the worker is genuinely
+/// stuck — a bounded error instead of a UI thread parked forever.
+const RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
 
 enum Request {
     Primary {
@@ -55,8 +62,8 @@ impl CaptureHandle {
         self.tx
             .send(mk(respond))
             .map_err(|_| CaptureError::Platform("capture worker dead".into()))?;
-        rx.recv()
-            .map_err(|_| CaptureError::Platform("capture worker dropped response".into()))?
+        rx.recv_timeout(RESPONSE_TIMEOUT)
+            .map_err(|_| CaptureError::Platform("capture worker did not respond".into()))?
     }
 }
 
