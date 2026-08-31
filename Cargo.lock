@@ -911,7 +911,7 @@ dependencies = [
 
 [[package]]
 name = "clipo"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ab_glyph",
  "arboard",
@@ -946,7 +946,7 @@ dependencies = [
 
 [[package]]
 name = "clipo-capture"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clipo-core",
  "flume",
@@ -961,7 +961,7 @@ dependencies = [
 
 [[package]]
 name = "clipo-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "thiserror 2.0.18",
@@ -969,7 +969,7 @@ dependencies = [
 
 [[package]]
 name = "clipo-overlay"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clipo-core",
  "flume",

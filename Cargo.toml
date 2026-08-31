@@ -9,7 +9,7 @@ members = ["crates/*"]
 # Inherited by the engine crates via `*.workspace = true` (they were authored as
 # workspace members). The root package below keeps its own edition (2021).
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
@@ -74,7 +74,7 @@ too_long_first_doc_paragraph = "allow"
 
 [package]
 name = "clipo"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 description = "Clipo — native Windows screenshot + screen recording (Slint). Tray + floating windows, one process."
 authors = ["Ohgawa"]

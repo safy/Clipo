@@ -35,6 +35,11 @@ fn main() {
         "cargo:rustc-env=CLIPO_COMMIT_DATE={}",
         git(&["log", "-1", "--format=%cd", "--date=short"])
     );
-    // Re-run when HEAD moves so the badges stay current.
+    // Re-run when HEAD moves so the badges stay current. `.git/HEAD` alone only
+    // catches branch switches — committing on the same branch rewrites
+    // `.git/refs/heads/<branch>` and leaves HEAD's "ref: …" text untouched, so
+    // the badge silently kept showing the previous commit. The reflog is
+    // appended on every commit, checkout and reset, which covers both.
     println!("cargo:rerun-if-changed=.git/HEAD");
+    println!("cargo:rerun-if-changed=.git/logs/HEAD");
 }
