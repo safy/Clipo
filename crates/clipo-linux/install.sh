@@ -43,6 +43,10 @@ Terminal=false
 StartupNotify=false
 Categories=Graphics;Utility;
 Keywords=screenshot;capture;screen;
+# The types Clipo offers to open. On Linux this is a property of the
+# installation rather than a runtime toggle: an application does not rewrite its
+# own desktop entry, so "open with Clipo" is decided here and read-only after.
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;
 DESKTOP
 
 update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true

@@ -21,6 +21,7 @@
 //! touch the UI.
 
 mod gallery;
+mod tray;
 mod windows;
 
 use std::cell::RefCell;
@@ -181,8 +182,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Say so before anything else: with no watcher there is no icon, no window
     // and no other sign the daemon started.
-    let tray = clipo_platform::tray_support();
-    if let Some(advice) = tray.advice() {
+    let tray_support = clipo_platform::tray_support();
+    if let Some(advice) = tray_support.advice() {
         println!("note: {advice}\n");
     }
 
@@ -235,6 +236,51 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     SCREENS.with(|s| *s.borrow_mut() = Some(screens));
+
+    // The tray menu is the only way in for someone who has no shortcuts — which
+    // is the whole GNOME case, since the portal refuses an app it cannot
+    // identify. Its callbacks arrive on ksni's D-Bus thread, so each one hops
+    // to the event loop before touching a window.
+    let _tray = match tray::build(None, |action| {
+        let _ = slint::invoke_from_event_loop(move || match action {
+            tray::Action::History => windows::show_history(capture_dir(&load_settings())),
+            tray::Action::Quit => {
+                let _ = slint::quit_event_loop();
+            }
+            tray::Action::CaptureRegion | tray::Action::CaptureScreen => {
+                SCREENS.with(|s| {
+                    if let Some(screens) = s.borrow().as_ref() {
+                        capture(screens, action == tray::Action::CaptureRegion);
+                    }
+                });
+            }
+        });
+    }) {
+        Ok(Some(tray)) => {
+            println!("tray: icon published\n");
+            Some(tray)
+        }
+        Ok(None) => None,
+        Err(e) => {
+            println!("tray: {e}\n");
+            None
+        }
+    };
+
+    // Keep the daemon in the session unless the user says otherwise — but only
+    // when running from where it was installed. Writing a login entry that
+    // names a build directory produces something that works until the next
+    // `cargo clean` and then fails silently at every login.
+    if load_settings().autostart {
+        use clipo_platform::autostart;
+        if autostart::running_installed() {
+            if let Err(e) = autostart::set_autostart(true, &autostart::installed_exec()) {
+                tracing::warn!(error = %e, "enable autostart");
+            }
+        } else {
+            tracing::debug!("not managing autostart: running from outside the install location");
+        }
+    }
 
     // NOT run_event_loop(): the overlay hides itself after each capture, and
     // that would end the loop the first time someone took a screenshot.

@@ -1053,6 +1053,7 @@ dependencies = [
  "clipo-selection",
  "clipo-settings",
  "clipo-ui",
+ "ksni",
  "slint",
  "tracing",
  "tracing-subscriber",

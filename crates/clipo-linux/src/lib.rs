@@ -6,4 +6,5 @@
 //! crates this composes.
 
 pub mod gallery;
+pub mod tray;
 pub mod windows;

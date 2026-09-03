@@ -36,6 +36,11 @@ clipo-selection.workspace = true
 clipo-settings.workspace = true
 clipo-ui.workspace = true
 clipo-editor.workspace = true
+# The tray icon, as StatusNotifierItem over D-Bus. Not `tray-icon`: its menu
+# layer links libxdo, which is X11 automation tooling, and pulling an X server
+# dependency into a Wayland-only build to draw a menu is backwards. ksni speaks
+# the protocol directly, and the menu is part of that protocol.
+ksni = { version = "0.3", default-features = false, features = ["blocking"] }
 chrono.workspace = true
 slint = "1"
 tracing.workspace = true

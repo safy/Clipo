@@ -33,6 +33,7 @@
 use clipo_core::Rect;
 use thiserror::Error;
 
+pub mod autostart;
 mod clipboard;
 mod desktop;
 pub mod paths;
@@ -46,7 +47,7 @@ mod linux;
 #[cfg(windows)]
 mod windows;
 
-pub use clipboard::{copy_image, copy_text, Clipboard, ClipboardError};
+pub use clipboard::{bgra_to_rgba, copy_image, copy_text, rgba_to_bgra, Clipboard, ClipboardError};
 pub use desktop::{notify, tray_support, NotifyError, TraySupport};
 pub use shortcuts::{bind as bind_shortcuts, Bound, ShortcutError, ShortcutSpec};
 #[cfg(target_os = "linux")]
