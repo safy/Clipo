@@ -73,6 +73,7 @@ impl Screens {
         Self { tokens }
     }
 
+
     /// Capture `target`.
     ///
     /// Blocking: it drives a private single-threaded async runtime for the
@@ -104,7 +105,7 @@ impl Screens {
         // fresh one per call.
         let runtime = crate::rt::shared()
             .ok_or_else(|| GrabError::Failed("no async runtime".into()))?;
-        let opened = runtime.block_on(self.open_session(source))?;
+        let opened = runtime.block_on(open_session(self.tokens.as_ref(), source))?;
 
         // Read outside the async context: after open_pipe_wire_remote there is
         // no D-Bus traffic until close, so blocking the reactor here costs
@@ -136,117 +137,135 @@ impl Screens {
         })
     }
 
-    /// Run the portal exchange and hand back a live PipeWire fd plus the
-    /// session, which the caller must close.
-    async fn open_session(&self, source: Source) -> Result<OpenStream, GrabError> {
-        use ashpd::desktop::screencast::{
-            CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions,
-            StartCastOptions,
-        };
-        use ashpd::desktop::{CreateSessionOptions, PersistMode};
-
-        // Only monitor capture restores. A window grab is a picker by
-        // definition — the user is choosing which window *this time* — so
-        // sending a token would silently re-capture the previous choice, and
-        // persisting one would train the portal to stop asking.
-        let stored = match source {
-            Source::Monitor => self.tokens.load(),
-            Source::Window => None,
-        };
-        let persist = match source {
-            Source::Monitor => PersistMode::ExplicitlyRevoked,
-            Source::Window => PersistMode::DoNot,
-        };
-
-        let work = async {
-            let proxy = Screencast::new().await.map_err(portal_err)?;
-            let session = proxy
-                .create_session(CreateSessionOptions::default())
-                .await
-                .map_err(portal_err)?;
-
-            let options = SelectSourcesOptions::default()
-                // Embedded: the compositor draws the pointer into the frame.
-                // The Windows side spends 334 lines of GDI doing this by hand.
-                .set_cursor_mode(CursorMode::Embedded)
-                .set_sources(source.types())
-                .set_multiple(false)
-                // ExplicitlyRevoked is what makes a monitor grant outlive the
-                // process. PersistMode::Application would re-prompt on every
-                // launch, which for a tray app means every reboot.
-                .set_persist_mode(persist)
-                .set_restore_token(stored.as_deref());
-            proxy
-                .select_sources(&session, options)
-                .await
-                .map_err(portal_err)?;
-
-            // The consent dialog, if there is going to be one, happens here.
-            let response = proxy
-                .start(&session, None, StartCastOptions::default())
-                .await
-                .map_err(portal_err)?
-                .response()
-                .map_err(portal_err)?;
-
-            // Single-use: this replaces whatever we sent, and skipping the
-            // save is what makes the *next* run prompt. Window grabs never
-            // persist, so there is nothing to store for them.
-            if source == Source::Monitor {
-                if let Some(token) = response.restore_token() {
-                    self.tokens.save(token);
-                } else {
-                    tracing::warn!(
-                        "portal returned no restore token; the next capture will prompt again"
-                    );
-                }
-            }
-
-            let stream = response
-                .streams()
-                .first()
-                .ok_or_else(|| GrabError::Failed("portal returned no stream".into()))?;
-            let node_id = stream.pipe_wire_node_id();
-            let geometry = StreamGeometry {
-                logical_size: stream.size(),
-                source_type: stream.source_type(),
-            };
-            // Worth checking rather than assuming: a portal backend is free to
-            // hand back a monitor when only windows were asked for, and the
-            // frame alone cannot tell you (a maximised window is monitor-sized).
-            if let Some(got) = stream.source_type() {
-                tracing::debug!(?source, ?got, "portal source type");
-            }
-
-            let fd = proxy
-                .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
-                .await
-                .map_err(portal_err)?;
-
-            Ok(OpenStream {
-                session,
-                fd,
-                node_id,
-                geometry,
-            })
-        };
-
-        tokio::time::timeout(PORTAL_TIMEOUT, work)
-            .await
-            .unwrap_or_else(|_| {
-                Err(GrabError::Failed(format!(
-                    "portal did not answer within {}s",
-                    PORTAL_TIMEOUT.as_secs()
-                )))
-            })
-    }
 }
 
-struct OpenStream {
+/// Run the portal exchange and hand back a live PipeWire fd plus the session,
+/// which the caller must close.
+///
+/// A free function over the token store rather than a method, because a
+/// screenshot and a recording want the same exchange and differ only in how
+/// long they hold the result.
+async fn open_session(
+    tokens: &dyn TokenStore,
+    source: Source,
+) -> Result<OpenStream, GrabError> {
+    use ashpd::desktop::screencast::{
+        CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions,
+        StartCastOptions,
+    };
+    use ashpd::desktop::{CreateSessionOptions, PersistMode};
+
+    // Only monitor capture restores. A window grab is a picker by
+    // definition — the user is choosing which window *this time* — so
+    // sending a token would silently re-capture the previous choice, and
+    // persisting one would train the portal to stop asking.
+    let stored = match source {
+        Source::Monitor => tokens.load(),
+        Source::Window => None,
+    };
+    let persist = match source {
+        Source::Monitor => PersistMode::ExplicitlyRevoked,
+        Source::Window => PersistMode::DoNot,
+    };
+
+    let work = async {
+        let proxy = Screencast::new().await.map_err(portal_err)?;
+        let session = proxy
+            .create_session(CreateSessionOptions::default())
+            .await
+            .map_err(portal_err)?;
+
+        let options = SelectSourcesOptions::default()
+            // Embedded: the compositor draws the pointer into the frame.
+            // The Windows side spends 334 lines of GDI doing this by hand.
+            .set_cursor_mode(CursorMode::Embedded)
+            .set_sources(source.types())
+            .set_multiple(false)
+            // ExplicitlyRevoked is what makes a monitor grant outlive the
+            // process. PersistMode::Application would re-prompt on every
+            // launch, which for a tray app means every reboot.
+            .set_persist_mode(persist)
+            .set_restore_token(stored.as_deref());
+        proxy
+            .select_sources(&session, options)
+            .await
+            .map_err(portal_err)?;
+
+        // The consent dialog, if there is going to be one, happens here.
+        let response = proxy
+            .start(&session, None, StartCastOptions::default())
+            .await
+            .map_err(portal_err)?
+            .response()
+            .map_err(portal_err)?;
+
+        // Single-use: this replaces whatever we sent, and skipping the
+        // save is what makes the *next* run prompt. Window grabs never
+        // persist, so there is nothing to store for them.
+        if source == Source::Monitor {
+            if let Some(token) = response.restore_token() {
+                tokens.save(token);
+            } else {
+                tracing::warn!(
+                    "portal returned no restore token; the next capture will prompt again"
+                );
+            }
+        }
+
+        let stream = response
+            .streams()
+            .first()
+            .ok_or_else(|| GrabError::Failed("portal returned no stream".into()))?;
+        let node_id = stream.pipe_wire_node_id();
+        let geometry = StreamGeometry {
+            logical_size: stream.size(),
+            source_type: stream.source_type(),
+        };
+        // Worth checking rather than assuming: a portal backend is free to
+        // hand back a monitor when only windows were asked for, and the
+        // frame alone cannot tell you (a maximised window is monitor-sized).
+        if let Some(got) = stream.source_type() {
+            tracing::debug!(?source, ?got, "portal source type");
+        }
+
+        let fd = proxy
+            .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
+            .await
+            .map_err(portal_err)?;
+
+        Ok(OpenStream {
+            session,
+            fd,
+            node_id,
+            geometry,
+        })
+    };
+
+    tokio::time::timeout(PORTAL_TIMEOUT, work)
+        .await
+        .unwrap_or_else(|_| {
+            Err(GrabError::Failed(format!(
+                "portal did not answer within {}s",
+                PORTAL_TIMEOUT.as_secs()
+            )))
+        })
+}
+
+/// Open a capture stream for a caller that will hold it open — a recording,
+/// as opposed to a screenshot, which opens and closes within one call.
+pub fn open_recording_stream(
+    tokens: &dyn TokenStore,
+) -> Result<OpenStream, GrabError> {
+    let runtime =
+    crate::rt::shared().ok_or_else(|| GrabError::Failed("no async runtime".into()))?;
+    runtime.block_on(open_session(tokens, Source::Monitor))
+}
+
+pub struct OpenStream {
     /// Held so it can be closed explicitly; ashpd's Session has no Drop impl.
-    session: ashpd::desktop::Session<ashpd::desktop::screencast::Screencast>,
-    fd: std::os::fd::OwnedFd,
-    node_id: u32,
+    pub session: ashpd::desktop::Session<ashpd::desktop::screencast::Screencast>,
+    pub fd: std::os::fd::OwnedFd,
+    pub node_id: u32,
     geometry: StreamGeometry,
 }
 
@@ -255,8 +274,8 @@ struct OpenStream {
 /// on `Cancelled` and only report the rest.
 fn portal_err(e: ashpd::Error) -> GrabError {
     match e {
-        ashpd::Error::Response(_) => GrabError::Cancelled,
-        other => GrabError::Failed(other.to_string()),
+    ashpd::Error::Response(_) => GrabError::Cancelled,
+    other => GrabError::Failed(other.to_string()),
     }
 }
 
@@ -271,34 +290,34 @@ fn read_one_frame(fd: &std::os::fd::OwnedFd, node_id: u32) -> Result<CapturedIma
     // reaches the editor with no conversion at all. The compositor offers it
     // natively — measured — so this costs nothing.
     let description = format!(
-        "pipewiresrc fd={} path={node_id} always-copy=true \
-         ! videoconvert \
-         ! video/x-raw,format=BGRA \
-         ! appsink name=sink max-buffers=1 drop=false sync=false",
-        fd.as_raw_fd()
+    "pipewiresrc fd={} path={node_id} always-copy=true \
+     ! videoconvert \
+     ! video/x-raw,format=BGRA \
+     ! appsink name=sink max-buffers=1 drop=false sync=false",
+    fd.as_raw_fd()
     );
     let pipeline = gst::parse::launch(&description)
-        .map_err(|e| GrabError::Failed(format!("build pipeline: {e}")))?;
+    .map_err(|e| GrabError::Failed(format!("build pipeline: {e}")))?;
     let bin = pipeline
-        .downcast_ref::<gst::Pipeline>()
-        .ok_or_else(|| GrabError::Failed("parsed element is not a pipeline".into()))?;
+    .downcast_ref::<gst::Pipeline>()
+    .ok_or_else(|| GrabError::Failed("parsed element is not a pipeline".into()))?;
 
     let sink = bin
-        .by_name("sink")
-        .ok_or_else(|| GrabError::Failed("appsink vanished from pipeline".into()))?
-        .downcast::<gstreamer_app::AppSink>()
-        .map_err(|_| GrabError::Failed("sink is not an appsink".into()))?;
+    .by_name("sink")
+    .ok_or_else(|| GrabError::Failed("appsink vanished from pipeline".into()))?
+    .downcast::<gstreamer_app::AppSink>()
+    .map_err(|_| GrabError::Failed("sink is not an appsink".into()))?;
 
     bin.set_state(gst::State::Playing)
-        .map_err(|e| GrabError::Failed(format!("start pipeline: {e}")))?;
+    .map_err(|e| GrabError::Failed(format!("start pipeline: {e}")))?;
 
     // Always tear the pipeline down, including on the error paths below —
     // leaving it PLAYING would hold the PipeWire node open and keep the
     // compositor's sharing indicator lit.
     let result = sink
-        .pull_sample()
-        .map_err(|e| GrabError::Failed(format!("no frame: {e}")))
-        .and_then(|sample| sample_to_image(&sample));
+    .pull_sample()
+    .map_err(|e| GrabError::Failed(format!("no frame: {e}")))
+    .and_then(|sample| sample_to_image(&sample));
     let _ = bin.set_state(gst::State::Null);
     result
 }
@@ -312,45 +331,45 @@ fn read_one_frame(fd: &std::os::fd::OwnedFd, node_id: u32) -> Result<CapturedIma
 /// Windows recorder guards against by forcing even dimensions.
 fn sample_to_image(sample: &gst::Sample) -> Result<CapturedImage, GrabError> {
     let caps = sample
-        .caps()
-        .ok_or_else(|| GrabError::Failed("sample has no caps".into()))?;
+    .caps()
+    .ok_or_else(|| GrabError::Failed("sample has no caps".into()))?;
     let info = gstreamer_video::VideoInfo::from_caps(caps)
-        .map_err(|e| GrabError::Failed(format!("unreadable caps: {e}")))?;
+    .map_err(|e| GrabError::Failed(format!("unreadable caps: {e}")))?;
     let buffer = sample
-        .buffer()
-        .ok_or_else(|| GrabError::Failed("sample has no buffer".into()))?;
+    .buffer()
+    .ok_or_else(|| GrabError::Failed("sample has no buffer".into()))?;
     let frame = gstreamer_video::VideoFrameRef::from_buffer_ref_readable(buffer, &info)
-        .map_err(|e| GrabError::Failed(format!("map frame: {e}")))?;
+    .map_err(|e| GrabError::Failed(format!("map frame: {e}")))?;
 
     let (width, height) = (info.width(), info.height());
     let plane = frame
-        .plane_data(0)
-        .map_err(|e| GrabError::Failed(format!("plane 0: {e}")))?;
+    .plane_data(0)
+    .map_err(|e| GrabError::Failed(format!("plane 0: {e}")))?;
     let stride = frame.plane_stride()[0].unsigned_abs() as usize;
     let row = width as usize * 4;
 
     if stride < row {
-        return Err(GrabError::Failed(format!(
-            "stride {stride} shorter than a {row}-byte row"
-        )));
+    return Err(GrabError::Failed(format!(
+        "stride {stride} shorter than a {row}-byte row"
+    )));
     }
 
     let mut bgra = Vec::with_capacity(row * height as usize);
     for y in 0..height as usize {
-        let start = y * stride;
-        let end = start + row;
-        let Some(line) = plane.get(start..end) else {
-            return Err(GrabError::Failed(format!(
-                "frame buffer ends at row {y} of {height}"
-            )));
-        };
-        bgra.extend_from_slice(line);
+    let start = y * stride;
+    let end = start + row;
+    let Some(line) = plane.get(start..end) else {
+        return Err(GrabError::Failed(format!(
+            "frame buffer ends at row {y} of {height}"
+        )));
+    };
+    bgra.extend_from_slice(line);
     }
 
     Ok(CapturedImage {
-        width,
-        height,
-        bgra,
+    width,
+    height,
+    bgra,
     })
 }
 
