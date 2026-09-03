@@ -573,8 +573,28 @@ fn install_tracing() {
     let _ = tracing_subscriber::fmt().with_max_level(level).with_target(false).compact().try_init();
 }
 
+/// Hand the editor its text fonts. `clipo-image` rasterises glyphs but has no
+/// business knowing where an OS keeps its font files — that is the one piece of
+/// platform knowledge the pixel code used to carry (hardcoded `C:\Windows\Fonts`
+/// paths), and it now enters from out here. When the Linux shell lands this
+/// becomes a fontconfig lookup behind the same call.
+///
+/// Must run before the first text annotation is drawn, so it goes at the top of
+/// `main` rather than lazily: unregistered fonts mean the text tool silently
+/// draws nothing.
+fn install_editor_fonts() {
+    let f = |name: &str| PathBuf::from(r"C:\Windows\Fonts").join(name);
+    clipo_image::set_font_paths([
+        vec![f("segoeui.ttf"), f("arial.ttf")],  // 0 sans
+        vec![f("times.ttf"), f("georgia.ttf")],  // 1 serif
+        vec![f("consola.ttf"), f("cour.ttf")],   // 2 mono
+        vec![f("impact.ttf"), f("ariblk.ttf")],  // 3 impact
+    ]);
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     install_tracing();
+    install_editor_fonts();
     // Single instance: if another Clipo already owns the pipe, forward our
     // argument (image path, or empty) to it and exit — no stacked tray copies.
     let forward = std::env::args()
@@ -3212,14 +3232,9 @@ mod tests {
         assert!(parse_semver("1.2.0") > parse_semver("1.1.9"));
     }
 
-    #[test]
-    fn aspect_dims_keeps_or_fits_ratio() {
-        assert_eq!(aspect_dims(800, 600, 0), (800, 600)); // 0 = original
-        assert_eq!(aspect_dims(100, 50, 1), (100, 100)); // 1:1
-        let (w, h) = aspect_dims(1000, 1000, 2); // 16:9 widens a square
-        assert_eq!(h, 1000);
-        assert!((w as f32 / h as f32 - 16.0 / 9.0).abs() < 0.01);
-    }
+    // `aspect_dims` moved to clipo-image along with the rest of the editor
+    // maths, and is covered there (plus the never-shrink case this one missed).
+    // Testing it from both places would only let the two copies drift.
 
     #[test]
     fn is_media_matches_known_extensions() {

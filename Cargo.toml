@@ -19,7 +19,14 @@ authors = ["Ohgawa"]
 clipo-core = { path = "crates/clipo-core" }
 clipo-capture = { path = "crates/clipo-capture" }
 clipo-overlay = { path = "crates/clipo-overlay" }
+# The platform-free half of the editor. Unlike the crates above it builds on any
+# OS, so `cargo test -p clipo-image` runs on Linux too — which is exactly how we
+# keep it honest: the day something Win32 leaks in, that build stops compiling.
+clipo-image = { path = "crates/clipo-image" }
 thiserror = "2"
+# Shared with clipo-image, so the version lives here rather than in two manifests.
+tiny-skia = "0.11"
+ab_glyph = "0.2"
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 parking_lot = "0.12"
@@ -88,6 +95,9 @@ raw-window-handle = "0.6"
 clipo-core = { workspace = true }
 clipo-capture = { workspace = true }
 clipo-overlay = { workspace = true }
+# The editor's pixel/geometry/glyph core. src/editor.rs is now just the Slint
+# wiring around it, and re-exports it wholesale so `use editor::…` still works.
+clipo-image = { workspace = true }
 dirs = "5"
 arboard = "3"
 # Local-calendar date bucketing for the history (Today/Yesterday/month names).
@@ -96,8 +106,6 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 trash = "5"
 # Native folder picker for the capture-folder setting.
 rfd = "0.15"
-# Lightweight pure-Rust glyph rasterizer for the editor's text tool.
-ab_glyph = "0.2"
 # GIF frame decoding for the viewer's in-app animation (gif feature only).
 image = { version = "0.25", default-features = false, features = ["gif"] }
 # Bring-your-own-keys S3/R2 upload: hand-rolled AWS SigV4 over WinHTTP.
@@ -120,7 +128,6 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tiny-skia = "0.11"
 tray-icon = "0.20"
 # Global hotkeys (region/fullscreen/window/record/menu), same ecosystem as tray-icon.
 global-hotkey = "0.6"
