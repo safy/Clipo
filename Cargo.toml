@@ -34,6 +34,8 @@ clipo-platform = { path = "crates/clipo-platform" }
 clipo-selection = { path = "crates/clipo-selection" }
 # The settings schema and its persistence. What *acts* on a setting — autostart,
 # file association, self-update — stays platform-side; the shape does not.
+# Every window the app shows, compiled once and shared by both shells.
+clipo-ui = { path = "crates/clipo-ui" }
 clipo-settings = { path = "crates/clipo-settings" }
 # The Linux shell. Staging only — it merges into the root package once
 # src/main.rs composes the seam instead of calling Win32 directly.
@@ -127,6 +129,8 @@ clipo-image = { workspace = true }
 clipo-net = { workspace = true }
 # The settings schema. src/settings.rs is now only what acts on a setting.
 clipo-settings = { workspace = true }
+# Every window, compiled once here rather than by this package's build script.
+clipo-ui = { workspace = true }
 dirs = { workspace = true }
 arboard = { workspace = true }
 # Local-calendar date bucketing for the history (Today/Yesterday/month names).
@@ -174,8 +178,8 @@ windows = { version = "0.59", features = [
 ] }
 
 [build-dependencies]
-slint-build = "1"
 # Embeds app.rc (the brand .ico) as the exe/taskbar icon — compile-time only.
+# slint-build is gone: clipo-ui compiles the markup now.
 embed-resource = "3"
 
 # Strict bar: pedantic + nursery, with noisy-lint allowances (doc/naming lints

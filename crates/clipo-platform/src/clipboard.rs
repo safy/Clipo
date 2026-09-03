@@ -33,6 +33,52 @@ pub struct Clipboard {
     inner: arboard::Clipboard,
 }
 
+thread_local! {
+    /// The process's clipboard, opened once.
+    ///
+    /// This is not an optimisation. On Wayland the clipboard is a *promise*
+    /// served by the owning client: the bytes move only when something pastes,
+    /// so a `Clipboard` created for one copy and dropped immediately after
+    /// publishes an offer nobody can ever take up. arboard says so out loud —
+    /// "dropped very quickly after writing (0ms); clipboard managers may not
+    /// have seen the contents" — which is exactly what a per-copy handle does.
+    ///
+    /// Keeping one alive for the process is what makes a copy actually stick.
+    /// It also means the app must stay running for the paste to work, which is
+    /// what [`Capabilities::clipboard_outlives_process`](crate::Capabilities)
+    /// records.
+    static SHARED: std::cell::RefCell<Option<Clipboard>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Copy an image using the process's long-lived clipboard.
+///
+/// Prefer this to building a [`Clipboard`] per copy: see `SHARED` for why a
+/// short-lived one silently fails on Wayland.
+pub fn copy_image(img: &CapturedImage) -> Result<(), ClipboardError> {
+    with_shared(|c| c.copy_image(img))
+}
+
+/// Copy text using the process's long-lived clipboard.
+pub fn copy_text(text: &str) -> Result<(), ClipboardError> {
+    with_shared(|c| c.copy_text(text))
+}
+
+fn with_shared<T>(
+    f: impl FnOnce(&mut Clipboard) -> Result<T, ClipboardError>,
+) -> Result<T, ClipboardError> {
+    SHARED.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if slot.is_none() {
+            *slot = Some(Clipboard::new()?);
+        }
+        let clipboard = slot
+            .as_mut()
+            .ok_or_else(|| ClipboardError::Unavailable("clipboard not opened".into()))?;
+        f(clipboard)
+    })
+}
+
 impl Clipboard {
     pub fn new() -> Result<Self, ClipboardError> {
         arboard::Clipboard::new()

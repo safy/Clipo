@@ -20,11 +20,14 @@
 //! runtime's pool and hops back via `invoke_from_event_loop`. Nothing else may
 //! touch the UI.
 
+mod gallery;
+mod windows;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Instant;
 
-use clipo_platform::{paths, Clipboard, FileTokenStore, GrabTarget, Screens, ShortcutSpec};
+use clipo_platform::{paths, FileTokenStore, GrabTarget, Screens, ShortcutSpec};
 use clipo_selection::Selection;
 use clipo_settings::{load_settings, Settings};
 
@@ -41,6 +44,11 @@ fn shortcut_specs() -> Vec<ShortcutSpec> {
             id: "capture-full".into(),
             description: "Capture the whole screen".into(),
             preferred: "SHIFT+Print".into(),
+        },
+        ShortcutSpec {
+            id: "history".into(),
+            description: "Open Clipo's history".into(),
+            preferred: "CTRL+SHIFT+h".into(),
         },
     ]
 }
@@ -107,7 +115,7 @@ fn deliver(img: &clipo_core::CapturedImage) {
     // capture, and failing the whole thing over the clipboard would be worse
     // than the missing copy. The user can also turn the copy off entirely.
     if settings.copy_enabled() {
-        match Clipboard::new().and_then(|mut c| c.copy_image(img)) {
+        match clipo_platform::copy_image(img) {
             Ok(()) => tracing::info!("copied to the clipboard"),
             Err(e) => tracing::warn!(error = %e, "copy to the clipboard"),
         }
@@ -121,6 +129,11 @@ fn deliver(img: &clipo_core::CapturedImage) {
         tracing::warn!(error = %e, "notify");
     }
     println!("saved {}  ({}x{})", path.display(), img.width, img.height);
+
+    // Show it. The Windows build pops a corner panel with the same actions;
+    // Wayland gives a client no way to place one, so the viewer — which already
+    // has copy, reveal, open and delete — is where those live here.
+    windows::show_viewer(&path);
 }
 
 /// Run one capture. On the UI thread, always.
@@ -185,11 +198,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         paths::config().join("screencast-token"),
     ))));
     OVERLAY.with(|cell| *cell.borrow_mut() = Some(Selection::new().expect("build the overlay")));
+    windows::build().expect("build the gallery windows");
 
     match clipo_platform::bind_shortcuts(&shortcut_specs(), |id| {
         // Off the UI thread. Everything the handler touches — the overlay, the
         // Slint window — must be reached from the event loop, so hop.
         let _ = slint::invoke_from_event_loop(move || {
+            if id == "history" {
+                windows::show_history(capture_dir(&load_settings()));
+                return;
+            }
             SCREENS.with(|s| {
                 if let Some(screens) = s.borrow().as_ref() {
                     capture(screens, id != "capture-full");

@@ -1,0 +1,26 @@
+# The Slint UI, compiled once and shared.
+#
+# Every window the app shows lives in ui/*.slint at the repository root, and
+# nothing in there is platform code — it is markup and layout. It used to be
+# compiled by the root package's build script, which meant only the Windows
+# binary could ever see it. Compiling it here instead lets both shells use the
+# same windows rather than growing two sets that drift.
+#
+# The .slint files stay where they are. Moving 4000 lines of markup at the same
+# time as changing who compiles it would make one diff out of two changes.
+[package]
+name = "clipo-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+slint = { version = "1", features = ["raw-window-handle-06"] }
+
+[build-dependencies]
+slint-build = "1"

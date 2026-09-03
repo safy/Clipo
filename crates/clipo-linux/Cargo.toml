@@ -17,6 +17,10 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[lib]
+name = "clipo_linux"
+path = "src/lib.rs"
+
 [[bin]]
 name = "clipo"
 path = "src/main.rs"
@@ -30,6 +34,8 @@ clipo-image.workspace = true
 clipo-platform.workspace = true
 clipo-selection.workspace = true
 clipo-settings.workspace = true
+clipo-ui.workspace = true
+chrono.workspace = true
 slint = "1"
 tracing.workspace = true
 tracing-subscriber = "0.3"

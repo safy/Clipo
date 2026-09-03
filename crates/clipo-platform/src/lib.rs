@@ -46,7 +46,7 @@ mod linux;
 #[cfg(windows)]
 mod windows;
 
-pub use clipboard::{Clipboard, ClipboardError};
+pub use clipboard::{copy_image, copy_text, Clipboard, ClipboardError};
 pub use desktop::{notify, tray_support, NotifyError, TraySupport};
 pub use shortcuts::{bind as bind_shortcuts, Bound, ShortcutError, ShortcutSpec};
 #[cfg(target_os = "linux")]

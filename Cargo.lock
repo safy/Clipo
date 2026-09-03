@@ -972,6 +972,7 @@ dependencies = [
  "clipo-net",
  "clipo-overlay",
  "clipo-settings",
+ "clipo-ui",
  "dirs 5.0.1",
  "embed-resource",
  "global-hotkey",
@@ -983,7 +984,6 @@ dependencies = [
  "serde",
  "serde_json",
  "slint",
- "slint-build",
  "thiserror 2.0.20",
  "tracing",
  "tracing-subscriber",
@@ -1032,11 +1032,13 @@ dependencies = [
 name = "clipo-linux"
 version = "0.1.2"
 dependencies = [
+ "chrono",
  "clipo-core",
  "clipo-image",
  "clipo-platform",
  "clipo-selection",
  "clipo-settings",
+ "clipo-ui",
  "slint",
  "tracing",
  "tracing-subscriber",
@@ -1107,6 +1109,14 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
+]
+
+[[package]]
+name = "clipo-ui"
+version = "0.1.2"
+dependencies = [
+ "slint",
+ "slint-build",
 ]
 
 [[package]]

@@ -30,7 +30,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetSystemMetrics, IsWindowVisible, SM_CXSCREEN, SM_CYSCREEN, SW_SHOWNORMAL,
 };
 
-slint::include_modules!();
+// Every window comes from clipo-ui, which compiles ui/*.slint once for both
+// shells. Glob-imported so the hundreds of `MenuWindow`, `HistoryWindow`, …
+// references below read exactly as they did when this was include_modules!().
+pub use clipo_ui::*;
 
 mod capture;
 mod ocr;

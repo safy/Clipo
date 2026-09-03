@@ -79,6 +79,11 @@ jobs:
       # clipo-capture / clipo-overlay / the root app are deliberately absent —
       # they are Win32 by design and cannot build here.
       #
+      # clipo-ui is on the list for the strongest reason of all: it compiles
+      # every window the app shows, so this job is what proves the markup is
+      # platform-free. It used to be built only by the Windows binary, which
+      # meant nothing checked that claim.
+      #
       # clipo-selection is on the list because it is genuinely cross-platform:
       # both systems draw the region-selection UI themselves, so it is one
       # implementation, and this job is what keeps it building off Windows.
@@ -90,10 +95,10 @@ jobs:
       # end-to-end capture is an example, not a test, because it needs a live
       # compositor and a human to answer a consent dialog.
       - name: Clippy
-        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-settings -p clipo-linux --all-targets -- -D warnings
+        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-settings -p clipo-ui -p clipo-linux --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-settings -p clipo-linux
+        run: cargo test -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-settings -p clipo-ui -p clipo-linux
 
   formatting:
     name: Line endings
