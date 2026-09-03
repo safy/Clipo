@@ -53,7 +53,7 @@ jobs:
         run: cargo build --release
 
   portable:
-    name: Linux — platform-free crates
+    name: Linux — portable crates and the Linux backend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,16 +61,32 @@ jobs:
       - name: Show the pinned toolchain
         run: rustc --version && cargo --version
 
+      # clipo-platform's Linux half links GStreamer, which reads frames off the
+      # PipeWire node the ScreenCast portal hands out. Headers only — nothing
+      # here runs a pipeline, since a runner has no compositor and no portal.
+      - name: GStreamer development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
       - uses: Swatinem/rust-cache@v2
 
-      # Keep this list in sync with the crates that carry no platform code.
+      # Keep this list in sync with the crates that build off Windows.
       # clipo-capture / clipo-overlay / the root app are deliberately absent —
       # they are Win32 by design and cannot build here.
+      #
+      # clipo-platform is on the list for a different reason than the others:
+      # it is *expected* to contain platform code, and this job proves the
+      # Linux half of it compiles and that its cfg gating actually holds. The
+      # tests it runs here are the pure ones (cropping, token storage); the
+      # end-to-end capture is an example, not a test, because it needs a live
+      # compositor and a human to answer a consent dialog.
       - name: Clippy
-        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net --all-targets -- -D warnings
+        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net -p clipo-platform --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test -p clipo-core -p clipo-image -p clipo-net
+        run: cargo test -p clipo-core -p clipo-image -p clipo-net -p clipo-platform
 
   formatting:
     name: Line endings

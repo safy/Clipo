@@ -1,0 +1,43 @@
+# The seam. One public API, two implementations chosen by cfg.
+#
+# The contract is deliberately coarse — "grab this target", not "give me the
+# next frame". A per-frame abstraction would force the Linux side to map every
+# DMA-BUF into system memory to satisfy a shared buffer type, which at 4K60 is
+# ~2 GB/s of GPU→CPU download thrown away, and would make the unified build
+# measurably worse than two separate ones. The seam is crossed once per user
+# action, never per frame, so the cost of crossing it is irrelevant.
+[package]
+name = "clipo-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clipo-core.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+# Windows already has a working capture engine; here it is only adapted to the
+# shared vocabulary, not rewritten.
+# The end-to-end example needs a logger to show the crate's own tracing output.
+[dev-dependencies]
+tracing-subscriber = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+clipo-capture.workspace = true
+
+# Linux talks to xdg-desktop-portal over D-Bus and reads frames off a PipeWire
+# node. GStreamer rather than raw libpipewire: the recording pipeline needs it
+# regardless, and `pipewiresrc` handles format negotiation — measured at 29-42 ms
+# to the first buffer, so there is nothing to win by hand-rolling it.
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13", features = ["screencast"] }
+tokio = { version = "1", features = ["rt", "net", "time"] }
+gstreamer = "0.24"
+gstreamer-app = "0.24"
+gstreamer-video = "0.24"

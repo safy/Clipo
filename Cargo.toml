@@ -26,6 +26,9 @@ clipo-image = { path = "crates/clipo-image" }
 # AWS SigV4 + endpoint parsing for the bring-your-own-keys upload. Also builds
 # anywhere; only the sockets under it are platform-specific.
 clipo-net = { path = "crates/clipo-net" }
+# The platform seam: coarse-grained, so it is crossed once per user action
+# rather than once per frame. See the crate docs for why that matters.
+clipo-platform = { path = "crates/clipo-platform" }
 thiserror = "2"
 # Shared with clipo-image, so the version lives here rather than in two manifests.
 tiny-skia = "0.11"
