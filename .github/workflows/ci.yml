@@ -1,0 +1,102 @@
+# Two jobs, two different purposes.
+#
+# `windows` is the real build: the app, the vendored capture crates, the whole
+# quality gate the README promises. It is what says "this release is sound".
+#
+# `portable` builds only the crates that must not depend on an operating
+# system, on Linux. It compiles nothing Win32 and is expected to stay that way
+# — the day a `use windows::…` leaks into clipo-image, this job goes red and
+# says so in one line, months before anyone tries to build the Linux shell.
+# The package list below is therefore not a build convenience: it is the
+# declaration of what is platform-free. Adding a `-p` here is a claim, and this
+# job is what checks it.
+#
+# Neither job installs a toolchain: rust-toolchain.toml pins 1.98.0 and rustup
+# (present on both runner images) honours it, so CI and a release build use the
+# exact compiler the lints were written against. That pin is the whole reason
+# a new Rust release can no longer turn this red on untouched code.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  # A backtrace costs nothing until something panics, and a bare "thread
+  # panicked" from a capture thread is useless when diagnosing from a log.
+  RUST_BACKTRACE: 1
+
+jobs:
+  windows:
+    name: Windows — build, test, clippy
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show the pinned toolchain
+        run: rustc --version && cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Clippy first: a lint failure is the common one and it reports faster
+      # than a full link of the app.
+      - name: Clippy (pedantic + nursery, warnings are errors)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test
+
+      - name: Build (release)
+        run: cargo build --release
+
+  portable:
+    name: Linux — platform-free crates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show the pinned toolchain
+        run: rustc --version && cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Keep this list in sync with the crates that carry no platform code.
+      # clipo-capture / clipo-overlay / the root app are deliberately absent —
+      # they are Win32 by design and cannot build here.
+      - name: Clippy
+        run: cargo clippy -p clipo-core -p clipo-image --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test -p clipo-core -p clipo-image
+
+  formatting:
+    name: Line endings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # .gitattributes stores every text file LF in the object database, and
+      # checks it out native — so a Windows working tree is CRLF and a Linux one
+      # is LF while the commits stay identical. Before that file existed, a
+      # checkout shared between the two read as "all 143 files modified" from
+      # Linux and no diff was reviewable.
+      #
+      # This asserts the invariant against COMMITTED content, not the working
+      # tree: `git add --renormalize` would also fire on ordinary uncommitted
+      # edits, which makes it useless to run anywhere but a clean checkout.
+      # Looking for a CR inside HEAD says exactly what we mean and says it the
+      # same way on any machine. `-I` skips binaries, which are excluded from
+      # normalisation on purpose (the tray icon's .rgba is raw pixels).
+      - name: No CRLF in committed text files
+        run: |
+          offenders=$(git grep -I -l -P '\r' HEAD -- . || true)
+          if [ -n "$offenders" ]; then
+            echo "::error::These files were committed with CRLF line endings:"
+            echo "$offenders"
+            echo "Fix with: git add --renormalize . && git commit"
+            exit 1
+          fi
+          echo "No CRLF in committed text files."
