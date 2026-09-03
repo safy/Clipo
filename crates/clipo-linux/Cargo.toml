@@ -29,6 +29,7 @@ clipo-core.workspace = true
 clipo-image.workspace = true
 clipo-platform.workspace = true
 clipo-selection.workspace = true
+clipo-settings.workspace = true
 slint = "1"
 tracing.workspace = true
 tracing-subscriber = "0.3"

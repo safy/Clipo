@@ -971,6 +971,7 @@ dependencies = [
  "clipo-image",
  "clipo-net",
  "clipo-overlay",
+ "clipo-settings",
  "dirs 5.0.1",
  "embed-resource",
  "global-hotkey",
@@ -1035,6 +1036,7 @@ dependencies = [
  "clipo-image",
  "clipo-platform",
  "clipo-selection",
+ "clipo-settings",
  "slint",
  "tracing",
  "tracing-subscriber",
@@ -1093,6 +1095,16 @@ dependencies = [
  "png 0.17.16",
  "slint",
  "slint-build",
+]
+
+[[package]]
+name = "clipo-settings"
+version = "0.1.2"
+dependencies = [
+ "clipo-platform",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]

@@ -26,6 +26,7 @@ use std::time::Instant;
 
 use clipo_platform::{paths, Clipboard, FileTokenStore, GrabTarget, Screens, ShortcutSpec};
 use clipo_selection::Selection;
+use clipo_settings::{load_settings, Settings};
 
 /// The actions this build offers, with the triggers to ask the compositor for.
 /// It may assign something else; what it chose is reported at startup.
@@ -65,26 +66,51 @@ fn install_logging() {
         .try_init();
 }
 
+/// Where captures go: the user's chosen folder, or the platform default.
+fn capture_dir(settings: &Settings) -> std::path::PathBuf {
+    settings
+        .capture_folder
+        .as_ref()
+        .filter(|s| !s.is_empty())
+        .map_or_else(paths::captures, std::path::PathBuf::from)
+}
+
 /// Save, copy and announce a finished capture. Everything after the pixels.
+///
+/// Settings are read here rather than passed in because a capture can be
+/// minutes after the last one, and the user may have changed the folder or the
+/// format in between.
 fn deliver(img: &clipo_core::CapturedImage) {
-    let dir = paths::captures();
+    let settings = load_settings();
+
+    let dir = capture_dir(&settings);
     if let Err(e) = std::fs::create_dir_all(&dir) {
         tracing::error!(dir = %dir.display(), error = %e, "create the capture folder");
         return;
     }
-    let path = dir.join(paths::capture_name("png"));
 
-    if let Err(e) = clipo_image::save_png(img, &path) {
+    // 0 = PNG, 1 = JPEG, matching the Settings dropdown.
+    let jpeg = settings.image_format == 1;
+    let path = dir.join(paths::capture_name(if jpeg { "jpg" } else { "png" }));
+
+    let saved = if jpeg {
+        clipo_image::save_jpeg(img, &path, clipo_image::CAPTURE_JPEG_QUALITY)
+    } else {
+        clipo_image::save_png(img, &path)
+    };
+    if let Err(e) = saved {
         tracing::error!(path = %path.display(), error = %e, "save the capture");
         return;
     }
 
     // Best effort from here: a capture that was saved but not copied is still a
     // capture, and failing the whole thing over the clipboard would be worse
-    // than the missing copy.
-    match Clipboard::new().and_then(|mut c| c.copy_image(img)) {
-        Ok(()) => tracing::info!("copied to the clipboard"),
-        Err(e) => tracing::warn!(error = %e, "copy to the clipboard"),
+    // than the missing copy. The user can also turn the copy off entirely.
+    if settings.copy_enabled() {
+        match Clipboard::new().and_then(|mut c| c.copy_image(img)) {
+            Ok(()) => tracing::info!("copied to the clipboard"),
+            Err(e) => tracing::warn!(error = %e, "copy to the clipboard"),
+        }
     }
 
     let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("capture");
@@ -121,6 +147,7 @@ fn capture(screens: &Rc<Screens>, region: bool) {
             tracing::error!("the overlay was never built");
             return;
         };
+        overlay.set_magnifier(load_settings().magnifier_enabled());
         let source = frame.clone();
         let show = overlay.show(&frame, move |rect| {
             if let Some(rect) = rect {
@@ -145,6 +172,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(advice) = tray.advice() {
         println!("note: {advice}\n");
     }
+
+    let settings = load_settings();
+    println!("settings: {}", clipo_settings::settings_path().display());
+    println!(
+        "captures: {}  ({})\n",
+        capture_dir(&settings).display(),
+        if settings.image_format == 1 { "JPEG" } else { "PNG" }
+    );
 
     let screens = Rc::new(Screens::new(Box::new(FileTokenStore(
         paths::config().join("screencast-token"),

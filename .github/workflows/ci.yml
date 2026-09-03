@@ -90,10 +90,10 @@ jobs:
       # end-to-end capture is an example, not a test, because it needs a live
       # compositor and a human to answer a consent dialog.
       - name: Clippy
-        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-linux --all-targets -- -D warnings
+        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-settings -p clipo-linux --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-linux
+        run: cargo test -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection -p clipo-settings -p clipo-linux
 
   formatting:
     name: Line endings

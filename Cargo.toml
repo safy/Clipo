@@ -32,6 +32,9 @@ clipo-platform = { path = "crates/clipo-platform" }
 # The selection overlay. Not platform code — both systems draw it themselves —
 # so it is one implementation that happens to build anywhere Slint does.
 clipo-selection = { path = "crates/clipo-selection" }
+# The settings schema and its persistence. What *acts* on a setting — autostart,
+# file association, self-update — stays platform-side; the shape does not.
+clipo-settings = { path = "crates/clipo-settings" }
 # The Linux shell. Staging only — it merges into the root package once
 # src/main.rs composes the seam instead of calling Win32 directly.
 clipo-linux = { path = "crates/clipo-linux" }
@@ -122,6 +125,8 @@ clipo-image = { workspace = true }
 # SigV4 signing and endpoint resolution for the upload. src/upload.rs is now
 # only the WinHTTP transport under it.
 clipo-net = { workspace = true }
+# The settings schema. src/settings.rs is now only what acts on a setting.
+clipo-settings = { workspace = true }
 dirs = { workspace = true }
 arboard = { workspace = true }
 # Local-calendar date bucketing for the history (Today/Yesterday/month names).

@@ -1,0 +1,43 @@
+# The settings schema and its persistence.
+#
+# Everything here is the shape of settings.json and the pure logic around it —
+# defaults, the opt-out toggles, the upload-URL cache, semver comparison. What
+# stays platform-side is what *acts* on a setting: registering autostart,
+# claiming a file association, replacing the running binary.
+#
+# The split matters beyond tidiness. The Windows code reached for
+# data_local_dir() for settings.json, which is right there and wrong on Linux —
+# `dirs` maps it to ~/.local/share, the data directory, not ~/.config. Routing
+# through clipo-platform's `paths` fixes that without changing where Windows
+# looks, since both resolve to %LOCALAPPDATA%\Clipo there.
+[package]
+name = "clipo-settings"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+# The root package's bar, because this is the root package's code. The bool
+# allowance is the one the root manifest already justified in its own words:
+# a settings struct is inherently bool-heavy, and grouping the toggles into
+# sub-structs to satisfy the lint would invent categories the UI does not have.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+doc_markdown = "allow"
+too_long_first_doc_paragraph = "allow"
+struct_excessive_bools = "allow"
+
+[dependencies]
+clipo-platform.workspace = true
+serde.workspace = true
+serde_json = "1"
+tracing.workspace = true
