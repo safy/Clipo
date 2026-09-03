@@ -9,17 +9,29 @@
 # Signing uses rsign2 (`cargo install rsign2`) - the key in .keys is rsign-format
 # and rsign2 produces a minisign-compatible signature. It prompts for the key
 # password.
-#   -Key   path to the rsign/minisign secret key (default: D:\Apps\.keys\clipo.key)
+#   -Key   path to the rsign/minisign secret key
+#          (default: ..\..\.keys\clipo.key, i.e. the sibling of the repo)
 #   -Repo  GitHub owner/repo the release is published to (for the asset URL)
+#
+# Every path below is derived from $PSScriptRoot, so the repo builds from
+# wherever it is checked out - CI, a second machine, or a different drive.
 param(
-    [string]$Key  = "D:\Apps\.keys\clipo.key",
+    [string]$Key  = (Join-Path $PSScriptRoot "..\..\.keys\clipo.key"),
     [string]$Repo = "0hgawa/Clipo"
 )
 $ErrorActionPreference = "Stop"
 
-$exe = "D:\Apps\Clipo\target\release\clipo.exe"
+$root = Split-Path -Parent $PSScriptRoot
+$exe  = Join-Path $root "target\release\clipo.exe"
 if (-not (Test-Path $exe)) {
-    throw "clipo.exe not found. Run 'cargo build --release' in 'D:\Apps\Clipo' first."
+    throw "clipo.exe not found. Run 'cargo build --release' in '$root' first."
+}
+# The GIF-export sidecar. Too big (~97 MB) to vendor, and cargo never produces
+# it, so without this check the failure surfaces as a bare makensis "file not
+# found" on a line that doesn't mention ffmpeg.
+$ffmpeg = Join-Path $root "target\release\ffmpeg.exe"
+if (-not (Test-Path $ffmpeg)) {
+    throw "ffmpeg.exe not found at $ffmpeg. Copy a Windows x86_64 ffmpeg.exe there; the installer ships it as the GIF-export sidecar."
 }
 
 # 1. First-install installer (NSIS). Found on PATH or a standard NSIS install;
@@ -36,7 +48,7 @@ if (-not $makensis) {
 }
 $nsi   = Join-Path $PSScriptRoot "clipo.nsi"
 $setup = Join-Path $PSScriptRoot "Clipo-Setup.exe"
-& $makensis $nsi
+& $makensis "/DSRC=$(Join-Path $root 'target\release')" "/DASSETS=$(Join-Path $root 'assets')" "/DHERE=$PSScriptRoot" $nsi
 if ($LASTEXITCODE -ne 0) { throw "makensis failed ($LASTEXITCODE)" }
 if (-not (Test-Path $setup)) { throw "Clipo-Setup.exe was not produced." }
 
@@ -57,7 +69,7 @@ $signature = [System.IO.File]::ReadAllText($sig)
 
 # 3. Emit latest.json
 # Read the app's [package] version from Cargo.toml (not the workspace one).
-$cargoLines = Get-Content "D:\Apps\Clipo\Cargo.toml"
+$cargoLines = Get-Content (Join-Path $root "Cargo.toml")
 $pkgLine = ($cargoLines | Select-String -Pattern '^\[package\]' | Select-Object -First 1).LineNumber
 $version = ($cargoLines[$pkgLine..($cargoLines.Count - 1)] |
     Select-String -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value

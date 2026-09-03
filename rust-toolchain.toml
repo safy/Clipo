@@ -1,0 +1,17 @@
+# One compiler for local builds, CI and releases.
+#
+# Cargo.toml sets clippy's pedantic and nursery groups to warn, and CI denies
+# warnings. Without a pin, CI installs whatever `stable` is that week and a new
+# Rust release turns the gate red on code nobody touched — the lints arrive, the
+# source did not change. That is not hypothetical here: `manual_slice_as_chunks`
+# landed after this project's last green build and left 12 warnings across the
+# capture and overlay crates, in files untouched for weeks.
+#
+# It also makes release binaries reproducible: the published installer is built
+# by the same compiler the tests and lints ran against.
+#
+# To bump: raise `channel`, run `cargo clippy --all-targets -- -D warnings`, fix
+# whatever the newer lints find, and commit the two together.
+[toolchain]
+channel = "1.98.0"
+components = ["clippy"]

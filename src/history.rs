@@ -130,7 +130,7 @@ struct DecodedThumb {
 /// edited in place — slint-ui/slint discussion #2527).
 fn decode_thumb(tp: &std::path::Path) -> Option<DecodedThumb> {
     let mut img = clipo_capture::decode_to_bgra(tp).ok()?;
-    for px in img.bgra.chunks_exact_mut(4) {
+    for px in img.bgra.as_chunks_mut::<4>().0 {
         px.swap(0, 2); // BGRA → RGBA
     }
     Some(DecodedThumb { width: img.width, height: img.height, rgba: img.bgra })

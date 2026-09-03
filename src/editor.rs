@@ -202,7 +202,7 @@ pub fn bg_blur_miniature(base: &CapturedImage) -> CapturedImage {
     for off in 0..3 {
         box_blur_1ch(&mut bgra, sw, sh, 4, off, radius, 2);
     }
-    for px in bgra.chunks_exact_mut(4) {
+    for px in bgra.as_chunks_mut::<4>().0 {
         px[0] = (f32::from(px[0]) * 0.84) as u8;
         px[1] = (f32::from(px[1]) * 0.84) as u8;
         px[2] = (f32::from(px[2]) * 0.84) as u8;
@@ -240,7 +240,7 @@ pub fn build_fill(full_w: u32, full_h: u32, fill: &BgFill, blur_mini: Option<&Ca
     match fill {
         BgFill::Solid(c) => {
             let mut o = vec![0u8; (full_w * full_h * 4) as usize];
-            for px in o.chunks_exact_mut(4) {
+            for px in o.as_chunks_mut::<4>().0 {
                 px[0] = c[2];
                 px[1] = c[1];
                 px[2] = c[0];
@@ -338,7 +338,7 @@ pub fn render_background(img: &CapturedImage, st: &EditorState) -> CapturedImage
             *sc = Some((skey, build_shadow_mask(full_w, full_h, off_x, off_y, iw, ih, radius, pad)));
         }
         let mask = &sc.as_ref().unwrap().1;
-        for (px, &mv) in out.chunks_exact_mut(4).zip(mask.iter()) {
+        for (px, &mv) in out.as_chunks_mut::<4>().0.iter_mut().zip(mask.iter()) {
             if mv > 0 {
                 let k = (f32::from(mv) / 255.0).mul_add(-opacity, 1.0);
                 px[0] = (f32::from(px[0]) * k) as u8;
@@ -864,7 +864,7 @@ pub fn rasterize_annotations(st: &EditorState) -> CapturedImage {
             let Some(mut p) = Pixmap::new(base.width, base.height) else {
                 return base.clone();
             };
-            for (dst, src) in p.pixels_mut().iter_mut().zip(base.bgra.chunks_exact(4)) {
+            for (dst, src) in p.pixels_mut().iter_mut().zip(base.bgra.as_chunks::<4>().0) {
                 if let Some(c) = PremultipliedColorU8::from_rgba(src[2], src[1], src[0], 255) {
                     *dst = c;
                 }

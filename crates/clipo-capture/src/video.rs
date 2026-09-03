@@ -76,7 +76,14 @@ pub enum VideoError {
     CropTooSmall { width: u32, height: u32 },
 }
 
-#[derive(Debug, Clone)]
+/// Four independent recording toggles that come straight from four independent
+/// checkboxes. Bundling them into a sub-struct to satisfy
+/// `struct_excessive_bools` would add a type with one construction site and one
+/// read site, and the call sites would still name the same four flags.
+///
+/// Not `Clone`: it is built once per recording and moved into the pipeline thread.
+#[derive(Debug)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct VideoConfig {
     pub rect: Rect,
     pub output: PathBuf,
@@ -132,10 +139,9 @@ impl VideoRecorder {
 
         let flags = Flags::new();
         let flags_thread = flags.clone();
-        let cfg_thread = cfg.clone();
         let thread = thread::Builder::new()
             .name("clipo-recorder".into())
-            .spawn(move || run_pipeline(flags_thread, cfg_thread, crop_w, crop_h))
+            .spawn(move || run_pipeline(&flags_thread, cfg, crop_w, crop_h))
             .map_err(|e| VideoError::Capture(format!("spawn capture thread: {e}")))?;
 
         Ok(Self {
@@ -297,7 +303,7 @@ impl Drop for SentinelGuard {
 
 // ─────── pipeline ───────
 
-fn run_pipeline(flags: Flags, cfg: VideoConfig, crop_w: u32, crop_h: u32) -> Result<(), String> {
+fn run_pipeline(flags: &Flags, cfg: VideoConfig, crop_w: u32, crop_h: u32) -> Result<(), String> {
     let _timer = HighResTimerGuard::new();
     let _com = ComGuard::new().map_err(|e| format!("CoInitializeEx: {e}"))?;
     let _mf = MfGuard::new().map_err(|e| format!("MFStartup: {e}"))?;
@@ -379,7 +385,7 @@ fn run_pipeline(flags: Flags, cfg: VideoConfig, crop_w: u32, crop_h: u32) -> Res
         .map_err(|e| format!("spawn capture sub-thread: {e}"))?;
 
     let encode_result = encode_loop(
-        &flags,
+        flags,
         &writer,
         video_stream,
         &frame_rx,
@@ -431,10 +437,10 @@ fn finalize_or_rename(
             return;
         }
     }
-    if video_target != output {
-        if let Err(e) = std::fs::rename(video_target, output) {
-            tracing::error!(error = %e, "recording: rename video temp to final");
-        }
+    if video_target != output
+        && let Err(e) = std::fs::rename(video_target, output)
+    {
+        tracing::error!(error = %e, "recording: rename video temp to final");
     }
 }
 
@@ -658,6 +664,9 @@ fn capture_loop(
     show_clicks: bool,
     tx: &flume::Sender<Vec<u8>>,
 ) {
+    // 100 ms — empirically the cadence that keeps YouTube's DXVA2 happy.
+    const TIMEOUT_MS: u32 = 100;
+
     let frame_bytes = (crop_w as usize) * (crop_h as usize) * 4;
     // Pre-sized + filled, never .clear()'d between frames:
     // windows-capture v2's `as_nopadding_buffer` checks `capacity()`
@@ -673,9 +682,6 @@ fn capture_loop(
     } else {
         None
     };
-    // 100 ms — empirically the cadence that keeps YouTube's DXVA2 happy.
-    const TIMEOUT_MS: u32 = 100;
-
     while !halt.load(Ordering::Acquire) {
         let Ok(mut frame) = dup.acquire_next_frame(TIMEOUT_MS) else {
             // Timeout / no new frame; encoder thread emits nothing

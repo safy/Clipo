@@ -234,6 +234,12 @@ const fn canonical_wave_format() -> WAVEFORMATEX {
     }
 }
 
+// One WASAPI drain state machine: the ring loop, the pause edge and the
+// clock backfill all read and write the same locals (writer, frames_written,
+// was_paused). Splitting the drain out would take eight parameters — six of
+// them `&mut` — and trade this lint for `too_many_arguments` without making
+// either half readable on its own.
+#[allow(clippy::too_many_lines)]
 fn capture_loop(
     endpoint: AudioEndpoint,
     halt: &AtomicBool,

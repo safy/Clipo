@@ -34,12 +34,19 @@ No binaries are vendored: install the signing tool yourself (below).
 
 - **makensis** — from your [NSIS](https://nsis.sourceforge.io) install; `build.ps1`
   finds it on `PATH` or under `Program Files`, or set `$env:MAKENSIS` to its path.
+- **`ffmpeg.exe` at `target\release\ffmpeg.exe`** — the GIF-export sidecar the
+  installer ships. It is ~97 MB, so it is not vendored in the repo and `cargo
+  build` does not produce it: copy a Windows x86_64 `ffmpeg.exe` there yourself
+  before running `build.ps1`. (`build.ps1` checks for it and stops with this
+  message; without the check makensis fails with a bare "file not found".)
 - **rsign2** on PATH — `cargo install rsign2`. The key in `.keys` is rsign-format,
   and rsign2 produces a minisign-compatible signature the app verifies (the same
   `minisign-verify` crate). Pure Rust, nothing vendored in the repo.
 - **The minisign secret key** whose public half is embedded in the app
-  (`src/settings.rs` `UPDATE_PUBKEY` = `RWSP1y9y…`, key `EA8DB70722FD78F`).
-  `build.ps1 -Key` defaults to `D:\Apps\.keys\clipo.key`; signing prompts for the
+  (`src/settings.rs` `UPDATE_PUBKEY` = `RWQVALBm…`, key `16EA1ED266B00015` —
+  the pair of `.keys\clipo.key.pub`).
+  `build.ps1 -Key` defaults to `..\..\.keys\clipo.key` (the `.keys` folder next to
+the repo, resolved from the script, not a fixed drive); signing prompts for the
   key password. If you sign with a *different* key, update `UPDATE_PUBKEY` and
   ship that build first, or the download is rejected.
 

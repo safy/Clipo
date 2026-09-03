@@ -64,7 +64,7 @@ struct ClickRing {
     t0: Instant,
 }
 
-pub(crate) struct CursorOverlay {
+pub struct CursorOverlay {
     dc: HDC,
     bitmap: HBITMAP,
     bits: *mut u8,

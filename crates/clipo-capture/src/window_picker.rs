@@ -361,7 +361,7 @@ fn read_bitmap_to_rgba(hbm: HBITMAP) -> Option<(Vec<u8>, u32, u32)> {
 
     // BGRA premultiplied → straight RGBA. Channel-swap + un-premul in
     // one pass. Integer division avoids per-pixel float.
-    for px in bgra.chunks_exact_mut(4) {
+    for px in bgra.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
         let a = px[3];
         if a > 0 && a < 255 {
@@ -395,8 +395,7 @@ fn png_to_data_url(png: &[u8]) -> String {
     let mut out = String::with_capacity(PREFIX.len() + png.len().div_ceil(3) * 4);
     out.push_str(PREFIX);
 
-    let chunks = png.chunks_exact(3);
-    let remainder = chunks.remainder();
+    let (chunks, remainder) = png.as_chunks::<3>();
     for c in chunks {
         let v = (u32::from(c[0]) << 16) | (u32::from(c[1]) << 8) | u32::from(c[2]);
         for shift in [18, 12, 6, 0] {

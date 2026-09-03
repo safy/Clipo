@@ -5,3 +5,7 @@
 # the generated outputs do not).
 /installer/Clipo-Setup.exe
 /installer/latest.json
+/installer/*.minisig
+
+# Output of dev.bat.
+/dev.log

@@ -23,12 +23,21 @@ ManifestDPIAware true
 !define APP_ID      "Clipo"
 !define UNINST_KEY  "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 
-; Source artefacts (the built release). Absolute paths so makensis can run from
-; anywhere; spaces are fine inside the quotes.
-!define SRC    "D:\Apps\Clipo\target\release"
-!define ASSETS "D:\Apps\Clipo\assets"
+; Source artefacts (the built release), relative to this script's folder —
+; makensis resolves !include-style paths against the .nsi, so the repo builds
+; from wherever it is checked out instead of one hard-coded drive. build.ps1
+; passes absolute paths via -D; these are the defaults for a bare
+; `makensis clipo.nsi` run from installer/.
+!ifndef SRC
+  !define SRC    "..\target\release"
+!endif
+!ifndef ASSETS
+  !define ASSETS "..\assets"
+!endif
 ; The installer's own art + the build output live in this folder (installer/).
-!define HERE   "D:\Apps\Clipo\installer"
+!ifndef HERE
+  !define HERE   "."
+!endif
 
 Name "${APP_NAME}"
 ; Absolute so the output always lands in installer/ regardless of makensis' cwd.

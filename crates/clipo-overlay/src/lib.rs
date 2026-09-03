@@ -701,7 +701,7 @@ unsafe fn paint_layered_solid(
     pixels.fill(pixel);
 
     // SAFETY: standard layered update + GDI cleanup pairs.
-    let result = unsafe {
+    unsafe {
         let old_obj = SelectObject(mem_dc, bitmap.into());
         let blend = BLENDFUNCTION {
             BlendOp: AC_SRC_OVER as u8,
@@ -727,8 +727,7 @@ unsafe fn paint_layered_solid(
         let _ = DeleteDC(mem_dc);
         ReleaseDC(None, screen_dc);
         r
-    };
-    result
+    }
 }
 
 /// Capture the virtual desktop into `frozen` (bright) and `frozen_dim`
@@ -1018,7 +1017,7 @@ unsafe fn paint_label(hdc: HDC, hwnd: HWND) {
             OUT_DEFAULT_PRECIS,
             CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY,
-            (DEFAULT_PITCH.0 as u32) | ((FF_DONTCARE.0 as u32) << 4),
+            u32::from(DEFAULT_PITCH.0) | (u32::from(FF_DONTCARE.0) << 4),
             w!("Segoe UI"),
         );
         let prev_font = SelectObject(hdc, font.into());

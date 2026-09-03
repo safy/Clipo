@@ -112,7 +112,7 @@ fn bgra_to_rgba(bgra: &[u8]) -> Vec<u8> {
 
 fn bgra_to_rgb(bgra: &[u8]) -> Vec<u8> {
     let mut rgb = vec![0u8; bgra.len() / 4 * 3];
-    for (src, dst) in bgra.chunks_exact(4).zip(rgb.chunks_exact_mut(3)) {
+    for (src, dst) in bgra.as_chunks::<4>().0.iter().zip(rgb.as_chunks_mut::<3>().0) {
         dst[0] = src[2];
         dst[1] = src[1];
         dst[2] = src[0];
@@ -121,7 +121,7 @@ fn bgra_to_rgb(bgra: &[u8]) -> Vec<u8> {
 }
 
 fn swap_br_in_place(buf: &mut [u8]) {
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
     }
 }
