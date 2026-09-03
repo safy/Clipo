@@ -34,12 +34,14 @@ use clipo_core::Rect;
 use thiserror::Error;
 
 mod clipboard;
+mod desktop;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
 mod windows;
 
 pub use clipboard::{Clipboard, ClipboardError};
+pub use desktop::{notify, tray_support, NotifyError, TraySupport};
 #[cfg(target_os = "linux")]
 pub use linux::Screens;
 #[cfg(windows)]
