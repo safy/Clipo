@@ -41,6 +41,8 @@ ab_glyph = "0.2"
 sha2 = "0.10"
 hmac = "0.12"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Clipboard, shared by the root package and clipo-platform.
+arboard = "3"
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 parking_lot = "0.12"
@@ -116,7 +118,7 @@ clipo-image = { workspace = true }
 # only the WinHTTP transport under it.
 clipo-net = { workspace = true }
 dirs = "5"
-arboard = "3"
+arboard = { workspace = true }
 # Local-calendar date bucketing for the history (Today/Yesterday/month names).
 chrono = { workspace = true }
 # Recoverable delete — captures go to the Recycle Bin, not gone for good.

@@ -1049,6 +1049,7 @@ dependencies = [
 name = "clipo-platform"
 version = "0.1.2"
 dependencies = [
+ "arboard",
  "ashpd 0.13.13",
  "clipo-capture",
  "clipo-core",

@@ -3,11 +3,16 @@
 //! This crate is where "capture the screen" stops meaning "call DXGI" and
 //! starts meaning something each OS answers its own way. The rule that shapes
 //! it is that **the seam is coarse**: it names what the user asked for, not how
-//! the pixels move. [`GrabTarget::InteractiveRegion`] says "let them drag a
-//! rectangle and give me the result" — on Windows that is a layered GDI overlay
-//! over a BitBlt freeze, on Linux a fullscreen Slint window over a portal
-//! frame. The whole difference is absorbed here rather than leaking into the
-//! app.
+//! the pixels move. [`GrabTarget::InteractiveWindow`] says "let them pick a
+//! window and give me the result" — on Windows that is the app's own enumerated
+//! list, on Linux the compositor's picker, because a Wayland client may not see
+//! other windows at all. The whole difference is absorbed here rather than
+//! leaking into the app.
+//!
+//! The criterion is narrower than it first looks, and it was narrowed by
+//! building this: only what changes *owner* belongs behind the seam. Region
+//! selection looked like it qualified and does not — both systems draw that UI
+//! themselves — so it lives in `clipo-selection` and the app composes it.
 //!
 //! The rule matters most where it is least visible. A finer seam — a
 //! `FrameSource` trait yielding frames — would read naturally and would be a
@@ -28,11 +33,13 @@
 use clipo_core::Rect;
 use thiserror::Error;
 
+mod clipboard;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
 mod windows;
 
+pub use clipboard::{Clipboard, ClipboardError};
 #[cfg(target_os = "linux")]
 pub use linux::Screens;
 #[cfg(windows)]
@@ -136,6 +143,15 @@ pub struct Capabilities {
     /// The app can replace its own binary. False for packaged builds, where
     /// the package manager owns updates.
     pub self_update: bool,
+    /// Clipboard contents outlive the process.
+    ///
+    /// Windows copies the bytes into the system clipboard, so a capture stays
+    /// pasteable after the app quits. Wayland's clipboard is a *promise* served
+    /// by the owning client: quitting empties it unless a clipboard manager
+    /// happens to be running to take over, and a stock GNOME install has none.
+    /// It matters little for a tray app that stays running, and a great deal
+    /// for "copy, then quit".
+    pub clipboard_outlives_process: bool,
 }
 
 impl Capabilities {
@@ -147,6 +163,7 @@ impl Capabilities {
             in_app_rebind: cfg!(windows),
             precise_placement: cfg!(windows),
             self_update: cfg!(windows),
+            clipboard_outlives_process: cfg!(windows),
         }
     }
 }
@@ -213,6 +230,7 @@ mod tests {
         assert_eq!(c.click_highlight, c.own_window_picker);
         assert_eq!(c.in_app_rebind, c.precise_placement);
         assert_eq!(c.click_highlight, cfg!(windows));
+        assert_eq!(c.clipboard_outlives_process, cfg!(windows));
     }
 
     #[test]
