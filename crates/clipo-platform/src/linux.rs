@@ -32,14 +32,6 @@ const PORTAL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
 
 pub struct Screens {
     tokens: Box<dyn TokenStore>,
-    /// One runtime for the life of the struct, built on first use.
-    ///
-    /// It used to be built and dropped inside every capture, which is what made
-    /// the *second* capture hang: tearing down a runtime with zbus' background
-    /// tasks still on it leaves the connection in a state the next one inherits.
-    /// `Option` inside because building a runtime can fail and `get_or_init`
-    /// cannot carry a `Result`.
-    runtime: std::sync::OnceLock<Option<tokio::runtime::Runtime>>,
 }
 
 /// The geometry the portal reported for the stream it gave us.
@@ -78,24 +70,7 @@ impl Source {
 impl Screens {
     #[must_use]
     pub fn new(tokens: Box<dyn TokenStore>) -> Self {
-        Self {
-            tokens,
-            runtime: std::sync::OnceLock::new(),
-        }
-    }
-
-    fn runtime(&self) -> Result<&tokio::runtime::Runtime, GrabError> {
-        self.runtime
-            .get_or_init(|| {
-                tokio::runtime::Builder::new_current_thread()
-                    .enable_io()
-                    .enable_time()
-                    .build()
-                    .map_err(|e| tracing::error!(error = %e, "build async runtime"))
-                    .ok()
-            })
-            .as_ref()
-            .ok_or_else(|| GrabError::Failed("no async runtime".into()))
+        Self { tokens }
     }
 
     /// Capture `target`.
@@ -125,7 +100,10 @@ impl Screens {
             GrabTarget::InteractiveWindow => (Source::Window, None),
         };
 
-        let runtime = self.runtime()?;
+        // The process-wide runtime — see rt.rs for why this must not be a
+        // fresh one per call.
+        let runtime = crate::rt::shared()
+            .ok_or_else(|| GrabError::Failed("no async runtime".into()))?;
         let opened = runtime.block_on(self.open_session(source))?;
 
         // Read outside the async context: after open_pipe_wire_remote there is

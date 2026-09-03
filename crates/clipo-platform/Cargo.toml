@@ -24,6 +24,7 @@ clipo-image.workspace = true
 # Text on every platform, and images everywhere except Windows — which keeps
 # its own tuned CF_DIBV5 path.
 arboard.workspace = true
+dirs.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 

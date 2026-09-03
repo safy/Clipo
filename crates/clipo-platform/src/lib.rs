@@ -35,6 +35,9 @@ use thiserror::Error;
 
 mod clipboard;
 mod desktop;
+pub mod paths;
+#[cfg(target_os = "linux")]
+mod rt;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]

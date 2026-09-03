@@ -44,3 +44,8 @@ too_many_lines = "allow"
 clipo-core.workspace = true
 tiny-skia.workspace = true
 ab_glyph.workspace = true
+# PNG/JPEG encode and decode for captures and thumbnails. Pure format work —
+# it was only ever inside the Win32 capture crate by accident of history.
+image.workspace = true
+# encode.rs traces its own timings; the app's subscriber picks them up.
+tracing.workspace = true

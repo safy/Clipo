@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 clipo-core.workspace = true
+clipo-image.workspace = true
 windows.workspace = true
 windows-capture.workspace = true
 tracing.workspace = true

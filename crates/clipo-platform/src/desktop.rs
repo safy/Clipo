@@ -81,11 +81,7 @@ mod imp {
     /// like a bug, while this is a plain yes or no.
     #[must_use]
     pub fn tray_support() -> TraySupport {
-        let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .enable_time()
-            .build()
-        else {
+        let Some(runtime) = crate::rt::shared() else {
             return TraySupport::Unknown;
         };
 
@@ -119,11 +115,8 @@ mod imp {
     pub fn notify(title: &str, body: &str) -> Result<(), NotifyError> {
         use ashpd::desktop::notification::{Notification, NotificationProxy, Priority};
 
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .enable_time()
-            .build()
-            .map_err(|e| NotifyError::Failed(format!("async runtime: {e}")))?;
+        let runtime = crate::rt::shared()
+            .ok_or_else(|| NotifyError::Failed("no async runtime".into()))?;
 
         runtime.block_on(async {
             let proxy = NotificationProxy::new()

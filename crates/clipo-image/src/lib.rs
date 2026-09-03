@@ -10,6 +10,12 @@
 //! specific — the hardcoded `C:\Windows\Fonts` paths in `editor_font` — is now
 //! injected by the caller through [`set_font_paths`].
 
+mod encode;
+pub use encode::{
+    CAPTURE_JPEG_QUALITY, decode_bgra_from_bytes, decode_to_bgra, save_jpeg, save_png,
+    save_thumbnail_jpeg,
+};
+
 use clipo_core::{CapturedImage, Rect};
 use std::path::PathBuf;
 

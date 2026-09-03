@@ -997,6 +997,7 @@ name = "clipo-capture"
 version = "0.1.2"
 dependencies = [
  "clipo-core",
+ "clipo-image",
  "flume",
  "image",
  "parking_lot",
@@ -1021,7 +1022,9 @@ version = "0.1.2"
 dependencies = [
  "ab_glyph",
  "clipo-core",
+ "image",
  "tiny-skia 0.11.4",
+ "tracing",
 ]
 
 [[package]]
@@ -1054,6 +1057,7 @@ dependencies = [
  "clipo-capture",
  "clipo-core",
  "clipo-image",
+ "dirs 5.0.1",
  "enumflags2",
  "gstreamer",
  "gstreamer-app",
