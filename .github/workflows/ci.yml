@@ -67,10 +67,10 @@ jobs:
       # clipo-capture / clipo-overlay / the root app are deliberately absent —
       # they are Win32 by design and cannot build here.
       - name: Clippy
-        run: cargo clippy -p clipo-core -p clipo-image --all-targets -- -D warnings
+        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test -p clipo-core -p clipo-image
+        run: cargo test -p clipo-core -p clipo-image -p clipo-net
 
   formatting:
     name: Line endings

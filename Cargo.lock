@@ -938,11 +938,11 @@ dependencies = [
  "clipo-capture",
  "clipo-core",
  "clipo-image",
+ "clipo-net",
  "clipo-overlay",
  "dirs 5.0.1",
  "embed-resource",
  "global-hotkey",
- "hmac",
  "image",
  "minisign-verify",
  "raw-window-handle",
@@ -950,7 +950,6 @@ dependencies = [
  "self-replace",
  "serde",
  "serde_json",
- "sha2",
  "slint",
  "slint-build",
  "thiserror 2.0.20",
@@ -992,6 +991,15 @@ dependencies = [
  "ab_glyph",
  "clipo-core",
  "tiny-skia 0.11.4",
+]
+
+[[package]]
+name = "clipo-net"
+version = "0.1.2"
+dependencies = [
+ "chrono",
+ "hmac",
+ "sha2",
 ]
 
 [[package]]

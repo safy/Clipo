@@ -23,10 +23,18 @@ clipo-overlay = { path = "crates/clipo-overlay" }
 # OS, so `cargo test -p clipo-image` runs on Linux too — which is exactly how we
 # keep it honest: the day something Win32 leaks in, that build stops compiling.
 clipo-image = { path = "crates/clipo-image" }
+# AWS SigV4 + endpoint parsing for the bring-your-own-keys upload. Also builds
+# anywhere; only the sockets under it are platform-specific.
+clipo-net = { path = "crates/clipo-net" }
 thiserror = "2"
 # Shared with clipo-image, so the version lives here rather than in two manifests.
 tiny-skia = "0.11"
 ab_glyph = "0.2"
+# Shared with clipo-net (SigV4 timestamps) and the root package (history date
+# bucketing). Same reason: one version, one manifest.
+sha2 = "0.10"
+hmac = "0.12"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 parking_lot = "0.12"
@@ -98,19 +106,19 @@ clipo-overlay = { workspace = true }
 # The editor's pixel/geometry/glyph core. src/editor.rs is now just the Slint
 # wiring around it, and re-exports it wholesale so `use editor::…` still works.
 clipo-image = { workspace = true }
+# SigV4 signing and endpoint resolution for the upload. src/upload.rs is now
+# only the WinHTTP transport under it.
+clipo-net = { workspace = true }
 dirs = "5"
 arboard = "3"
 # Local-calendar date bucketing for the history (Today/Yesterday/month names).
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono = { workspace = true }
 # Recoverable delete — captures go to the Recycle Bin, not gone for good.
 trash = "5"
 # Native folder picker for the capture-folder setting.
 rfd = "0.15"
 # GIF frame decoding for the viewer's in-app animation (gif feature only).
 image = { version = "0.25", default-features = false, features = ["gif"] }
-# Bring-your-own-keys S3/R2 upload: hand-rolled AWS SigV4 over WinHTTP.
-sha2 = "0.10"
-hmac = "0.12"
 # Decode the base64 PNG data URLs the engine returns for window-picker icons.
 base64 = "0.22"
 # Verify the minisign signature of a downloaded update installer before running
