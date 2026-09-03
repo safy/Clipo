@@ -25,3 +25,15 @@ hmac.workspace = true
 # hand-rolled days-to-calendar conversion would put a leap-year bug one day a
 # year away from breaking every upload.
 chrono.workspace = true
+thiserror.workspace = true
+
+# The transport, on everything that is not Windows. Windows keeps WinHTTP in
+# src/upload.rs: it is already written, already works, and needs no bundled TLS
+# stack — which matters for a project whose manifest counts kilobytes. rustls is
+# what the other side has instead of a system HTTP client.
+#
+# Asymmetric on purpose and temporarily: when src/main.rs composes the seam
+# rather than calling Win32 directly, the WinHTTP half moves in here beside this
+# one and `upload` becomes a single cfg-selected function.
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }

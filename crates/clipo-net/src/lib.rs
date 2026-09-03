@@ -12,6 +12,11 @@
 //! mismatch and a 403 with no hint — could not be exercised without a network
 //! and a Windows box. Now it is a value in, a value out.
 
+#[cfg(not(windows))]
+mod transport;
+#[cfg(not(windows))]
+pub use transport::{download, get, upload, TransportError};
+
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
