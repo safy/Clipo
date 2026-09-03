@@ -1,0 +1,32 @@
+# Line endings.
+#
+# This repo lives on a partition shared between a Windows checkout and a Linux
+# one. Without this file git had no normalisation rule, so the CRLF working tree
+# read as "all 143 files modified" from Linux (23887 insertions, 23887
+# deletions, not one real change) and no diff was reviewable.
+#
+# `text=auto` stores every text file LF in the object database — which is what
+# they already are — and checks them out in the platform's native ending. Since
+# the comparison is done on the normalised form, the existing CRLF working tree
+# reads as clean immediately: no renormalisation pass, no reformatting commit.
+* text=auto
+
+# Windows-only build scripts: CRLF everywhere. A .bat with LF endings can break
+# `goto`/label parsing on some cmd.exe versions, and these files are never run
+# from a Linux checkout anyway.
+*.bat  text eol=crlf
+*.ps1  text eol=crlf
+*.nsi  text eol=crlf
+*.rc   text eol=crlf
+
+# Binaries — never touch. The .rgba is a raw pixel buffer (the tray icon baked
+# at build time); a stray CRLF rewrite in it would corrupt the image.
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.bmp  binary
+*.rgba binary
+
+# Generated / vendored: keep them out of language stats and collapsed in diffs.
+Cargo.lock       linguist-generated=true
+lang/**/*.po     linguist-generated=true
