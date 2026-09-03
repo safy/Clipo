@@ -72,6 +72,10 @@ pub fn show_history(capture_dir: PathBuf) {
         // Empty until the worker reports back, so an empty folder shows the
         // window's own empty state rather than a spinner that never stops.
         history.set_loaded(false);
+        // Only offer the export where ffmpeg is actually present; a button that
+        // reports "ffmpeg not found" is a button that should not have been
+        // drawn.
+        history.set_gif_ready(clipo_platform::gif::available());
         gallery::populate(
             &history.as_weak(),
             capture_dir,
@@ -290,7 +294,30 @@ fn wire_history(history: &HistoryWindow) {
 
     history.on_edit_capture(|path| show_editor(std::path::Path::new(path.as_str())));
     history.on_ocr_capture(|_| unimplemented("text extraction"));
-    history.on_export_gif(|_| unimplemented("GIF export"));
+    let weak = history.as_weak();
+    history.on_export_gif(move |path| {
+        let src = std::path::PathBuf::from(path.as_str());
+        let weak = weak.clone();
+        // Off the UI thread: ffmpeg on a minute of 4K takes seconds, and the
+        // gallery must stay responsive while it runs.
+        std::thread::spawn(move || {
+            let result = clipo_platform::gif::export(&src);
+            let _ = slint::invoke_from_event_loop(move || match result {
+                Ok(gif) => {
+                    tracing::info!(path = %gif.display(), "exported gif");
+                    // Reload so the new file appears as a card of its own.
+                    if let Some(w) = weak.upgrade() {
+                        gallery::populate(
+                            &w.as_weak(),
+                            clipo_platform::paths::captures(),
+                            clipo_platform::paths::cache().join("thumbs"),
+                        );
+                    }
+                }
+                Err(e) => tracing::error!(error = %e, "export gif"),
+            });
+        });
+    });
     history.on_upload_capture(|_| unimplemented("cloud upload"));
     history.on_copy_link_capture(|_| unimplemented("copying an upload link"));
 }

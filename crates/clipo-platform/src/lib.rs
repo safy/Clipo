@@ -36,6 +36,7 @@ use thiserror::Error;
 pub mod autostart;
 mod clipboard;
 mod desktop;
+pub mod gif;
 pub mod paths;
 #[cfg(target_os = "linux")]
 mod rt;
