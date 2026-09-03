@@ -32,7 +32,7 @@ tracing.workspace = true
 # shared vocabulary, not rewritten.
 # The end-to-end example needs a logger to show the crate's own tracing output.
 [dev-dependencies]
-tracing-subscriber = "0.3"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [target.'cfg(windows)'.dependencies]
 clipo-capture.workspace = true

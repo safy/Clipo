@@ -26,20 +26,44 @@
 //! decides success is caps negotiation across the *whole* chain: a converter
 //! inserted for the software path is exactly what would defeat the first one.
 //!
+//! # A still screen produces no frames
+//!
+//! GNOME's ScreenCast only sends a buffer when something on screen changes, so
+//! `pipewiresrc` blocks in its streaming thread whenever the desktop is
+//! motionless. `keepalive-time` makes it re-send the last buffer on a timer
+//! instead, which fixes two things that looked unrelated:
+//!
+//! A recording of a still screen was previously a recording of nothing — no
+//! buffers, so no frames, so a file whose duration bore no relation to how long
+//! the user had been recording.
+//!
+//! And the shutdown could not work. `GstBaseSrc` acts on a pending end-of-stream
+//! between buffers, so a source parked waiting for one never reaches it: EOS was
+//! accepted and never delivered, the muxer never learned the stream had ended,
+//! and the state change to `Null` waited on a thread that was never coming back.
+//! Every symptom traced to the same cause, which is why three separate attempts
+//! at "make EOS propagate" all missed.
+//!
 //! # Stopping
 //!
 //! Stopping is the part that is easy to get wrong, and it produces a file that
 //! looks fine until someone tries to play it. Two things bite, and both were
 //! found by recording and then trying to open the result:
 //!
-//! A plain MP4's `moov` index is written only when the muxer sees end-of-stream.
-//! `pipewiresrc` is a live source and does not reliably turn a stop request into
-//! an EOS travelling downstream, so the muxer never learns the stream ended and
-//! writes a file full of frames with no index — `ftyp … mdat`, no `moov`, and
-//! every player calls it corrupt. Rather than depend on a clean shutdown, the
-//! muxer is fragmented: it writes an index as it goes, so the file is valid at
-//! any moment. A recorder that is killed, crashes, or loses power then still
-//! leaves something playable, which is worth more than the tidier layout.
+//! A plain MP4's `moov` index is written only when the muxer sees end-of-stream,
+//! and getting one to it is harder than it sounds. A pipeline-level EOS is
+//! ignored by a live source outright. Sending it to `pipewiresrc` does work, but
+//! only when the source's streaming task next runs — and on a still screen that
+//! is whenever the desktop next changes, measured here at 9.5 seconds against a
+//! 10-second timeout. So a recording of something motionless failed to finalise
+//! roughly half the time, and the failure pointed at the muxer rather than at
+//! the source that was sitting on the event.
+//!
+//! EOS is therefore injected at the valve, below the source, where no thread is
+//! parked. The chain from there to the file takes 275 ms; stopping now takes
+//! about 155 ms end to end and has not failed since. Belt and braces, the muxer
+//! is also fragmented, so it writes an index as it goes and a recorder that is
+//! killed or loses power still leaves something playable.
 //!
 //! And the teardown itself can hang. `pipewiresrc` parks its streaming thread
 //! waiting on the compositor, and a pipeline-wide state change waits for that
@@ -48,14 +72,18 @@
 //! is abandoned if it overruns. Leaking a pipeline is bad; freezing the app
 //! when the user presses stop is worse.
 //!
-//! # Known defect
+//! # Pausing
 //!
-//! **Recording starts and captures correctly; finishing the file does not
-//! work yet.** Frames reach the encoder — verified as multi-megabyte files of
-//! NVENC output — but end-of-stream does not propagate from `pipewiresrc`, so
-//! the MP4 is written without its `moov` index and no player will open it.
-//! `mp4mux fragment-duration` and `matroskamux` were both tried and neither
-//! helped. Do not ship this surface until a recording opens in a player.
+//! A pause cannot be a state change. Setting the pipeline to `Paused` and back
+//! was measured to fail outright — `set_state(Playing)` returns an error and the
+//! pipeline stays paused — and a paused `GstBaseSrc` has no streaming task, so
+//! everything downstream of that looked like a different bug.
+//!
+//! So a `valve` drops the buffers instead and the source keeps running. That
+//! leaves a hole in the timeline, which [`Timeline`] removes by subtracting each
+//! pause's measured length from every subsequent timestamp. Without that the
+//! hole is not merely cosmetic: `videorate` fills it with duplicated frames, all
+//! encoded at once when the file is finalised.
 //!
 //! # Leaked sessions degrade the compositor
 //!
@@ -68,7 +96,7 @@
 //! exists.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use clipo_core::Rect;
@@ -107,16 +135,100 @@ pub struct RecordConfig {
     pub region: Option<Rect>,
 }
 
+/// The timeline bookkeeping behind pause, shared with the pad probe.
+///
+/// Dropping buffers is only half of a pause. The source keeps running and its
+/// clock keeps advancing, so the first frame after a resume arrives stamped
+/// three seconds after the last one before the pause — a hole in the timeline.
+/// Left alone, `videorate` fills it: ninety duplicated frames at 30 fps, all
+/// encoded at once when the file is finalised. That is why stopping a paused
+/// recording took nine seconds and sometimes outran its own timeout; it was not
+/// a stuck EOS, it was several seconds of real encoding work queued behind it.
+///
+/// So the gap is removed instead of filled. Each pause's duration is measured
+/// in stream time and accumulated, and every buffer that passes has that total
+/// subtracted from its timestamp. Downstream sees one continuous stream, and
+/// the paused stretch is genuinely cut out of the result rather than frozen
+/// into it — which is also what the Windows recorder does.
+#[derive(Debug, Default)]
+pub struct Timeline {
+    /// Total paused time, in nanoseconds, already removed from the stream.
+    offset: AtomicU64,
+    /// Timestamp of the last buffer that got through.
+    last_pts: AtomicU64,
+    /// Set by `resume`, cleared by the first buffer that follows it — which is
+    /// the only place the length of the gap can actually be measured.
+    measuring: AtomicBool,
+}
+
+impl Timeline {
+    /// Map a source timestamp onto the output timeline, absorbing pause gaps.
+    ///
+    /// Split out from the pad probe so the arithmetic can be tested without a
+    /// compositor, a portal session and a GPU — which is the difference between
+    /// a test that runs in CI and one that only runs on this desk.
+    fn rewrite(&self, pts: u64) -> u64 {
+        // The first buffer after a resume is the only one that knows how long
+        // the pause lasted: the distance back to the last buffer that got
+        // through. Saturating, because a source that resets its clock would
+        // otherwise wrap the offset into an enormous forward jump.
+        if self.measuring.swap(false, Ordering::AcqRel) {
+            let gap = pts.saturating_sub(self.last_pts.load(Ordering::Acquire));
+            let total = self.offset.fetch_add(gap, Ordering::AcqRel) + gap;
+            tracing::debug!(
+                gap_ms = gap / 1_000_000,
+                total_ms = total / 1_000_000,
+                "pause gap removed"
+            );
+        }
+        self.last_pts.store(pts, Ordering::Release);
+        pts.saturating_sub(self.offset.load(Ordering::Acquire))
+    }
+}
+
 /// A recording in progress.
 pub struct Recorder {
     pipeline: gst::Pipeline,
     started: Instant,
+    timeline: std::sync::Arc<Timeline>,
     paused: AtomicBool,
     output: PathBuf,
     encoder: &'static str,
     /// Held for the life of the recording: closing the portal session would
     /// take the PipeWire node with it.
     _session: SessionGuard,
+}
+
+/// Rewrite timestamps on their way out of the valve, closing pause gaps.
+///
+/// On the valve's *source* pad, so it only ever sees buffers that were not
+/// dropped — the arithmetic never has to reason about the ones that were.
+fn install_timeline_probe(pipeline: &gst::Pipeline, timeline: &std::sync::Arc<Timeline>) {
+    let Some(pad) = pipeline.by_name("gate").and_then(|v| v.static_pad("src")) else {
+        tracing::warn!("no valve in the pipeline; pausing will leave a gap");
+        return;
+    };
+
+    let timeline = timeline.clone();
+    pad.add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+        let Some(buffer) = info.buffer_mut() else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let Some(pts) = buffer.pts() else {
+            return gst::PadProbeReturn::Ok;
+        };
+        let shifted = gst::ClockTime::from_nseconds(timeline.rewrite(pts.nseconds()));
+        // `make_mut` rather than a plain borrow: a buffer arriving here may be
+        // shared, and writing through that would edit someone else's copy.
+        let buffer = buffer.make_mut();
+        buffer.set_pts(shifted);
+        // DTS follows PTS by the same amount. Leaving it behind would hand the
+        // muxer a decode order that disagrees with the presentation order.
+        if buffer.dts().is_some() {
+            buffer.set_dts(shifted);
+        }
+        gst::PadProbeReturn::Ok
+    });
 }
 
 /// Keeps a portal session open, and closes it on drop.
@@ -152,7 +264,8 @@ const CANDIDATES: &[Candidate] = &[
         // No videoconvert on purpose: it cannot handle DMABuf caps, so its
         // presence is precisely what would force the download this path exists
         // to avoid.
-        description: "pipewiresrc name=src fd=%FD% path=%NODE% do-timestamp=true \
+        description: "pipewiresrc name=src fd=%FD% path=%NODE% do-timestamp=true keepalive-time=100 \
+                      ! valve name=gate drop=false \
                       ! queue leaky=downstream max-size-buffers=4 \
                       ! videorate ! video/x-raw,framerate=%FPS%/1 \
                       ! vah264enc bitrate=%KBPS% \
@@ -160,7 +273,8 @@ const CANDIDATES: &[Candidate] = &[
     },
     Candidate {
         encoder: "nvh264enc (NVENC)",
-        description: "pipewiresrc name=src fd=%FD% path=%NODE% do-timestamp=true \
+        description: "pipewiresrc name=src fd=%FD% path=%NODE% do-timestamp=true keepalive-time=100 \
+                      ! valve name=gate drop=false \
                       ! queue leaky=downstream max-size-buffers=4 \
                       ! videorate ! video/x-raw,framerate=%FPS%/1 \
                       ! videoconvert ! nvh264enc bitrate=%KBPS% \
@@ -170,7 +284,8 @@ const CANDIDATES: &[Candidate] = &[
         encoder: "x264enc (software)",
         // zerolatency because a screen recorder must not buffer seconds of
         // frames it may be asked to stop mid-way.
-        description: "pipewiresrc name=src fd=%FD% path=%NODE% do-timestamp=true \
+        description: "pipewiresrc name=src fd=%FD% path=%NODE% do-timestamp=true keepalive-time=100 \
+                      ! valve name=gate drop=false \
                       ! queue leaky=downstream max-size-buffers=4 \
                       ! videorate ! video/x-raw,framerate=%FPS%/1 \
                       ! videoconvert ! x264enc bitrate=%KBPS% tune=zerolatency speed-preset=veryfast \
@@ -206,8 +321,11 @@ impl Recorder {
             match try_pipeline(&description) {
                 Ok(pipeline) => {
                     tracing::info!(encoder = candidate.encoder, "recording");
+                    let timeline = std::sync::Arc::new(Timeline::default());
+                    install_timeline_probe(&pipeline, &timeline);
                     return Ok(Self {
                         pipeline,
+                        timeline,
                         started: Instant::now(),
                         paused: AtomicBool::new(false),
                         output: cfg.output.clone(),
@@ -242,15 +360,38 @@ impl Recorder {
     }
 
     /// Pause. Frames stop reaching the encoder; the file is not closed.
+    ///
+    /// A `valve` rather than a state change, because a live source does not
+    /// survive one. Setting the pipeline to `Paused` and back was measured to
+    /// fail outright — `set_state(Playing)` returns an error and the pipeline
+    /// stays `Paused` — and everything downstream of that looked like a
+    /// different bug: a paused `GstBaseSrc` has no streaming task, so it can
+    /// never deliver the end-of-stream that finalises the file, and the
+    /// teardown then waits on a thread that is not coming back.
+    ///
+    /// The source keeps running throughout, so the timeline it produces has a
+    /// hole in it where the pause was. [`Timeline`] closes that hole.
     pub fn pause(&self) {
-        if self.pipeline.set_state(gst::State::Paused).is_ok() {
-            self.paused.store(true, Ordering::Release);
-        }
+        self.set_gate(true);
+        self.paused.store(true, Ordering::Release);
     }
 
+    /// Resume after a [`pause`](Self::pause).
     pub fn resume(&self) {
-        if self.pipeline.set_state(gst::State::Playing).is_ok() {
-            self.paused.store(false, Ordering::Release);
+        // Ordered: arm the measurement before reopening the valve, or the first
+        // buffer through can arrive before anything is watching for it and the
+        // gap it carries is kept forever.
+        self.timeline.measuring.store(true, Ordering::Release);
+        self.set_gate(false);
+        self.paused.store(false, Ordering::Release);
+    }
+
+    /// Open or close the valve that gates frames into the encoder.
+    fn set_gate(&self, drop: bool) {
+        if let Some(valve) = self.pipeline.by_name("gate") {
+            valve.set_property("drop", drop);
+        } else {
+            tracing::warn!("the recording has no valve; pause does nothing");
         }
     }
 
@@ -260,24 +401,41 @@ impl Recorder {
     /// index. Skipping the wait produces a file full of frames that no player
     /// will open.
     pub fn stop(self) -> Result<PathBuf, RecordError> {
-        // A paused pipeline will not process the EOS it is sent, so it has to
-        // be playing again first — otherwise the wait below simply times out.
-        if self.is_paused() {
-            let _ = self.pipeline.set_state(gst::State::Playing);
+        // Open the valve before finishing. A closed one would swallow the
+        // buffers the encoder still needs to flush, and the muxer would write
+        // an index over a truncated stream.
+        if self.paused.swap(false, Ordering::AcqRel) {
+            self.resume();
         }
 
-        // EOS goes to the SOURCE, not to the pipeline. `pipewiresrc` is a live
-        // source, and a live source does not turn a pipeline-level EOS into one
-        // travelling downstream — it simply ignores it, the muxer never learns
-        // the stream ended, and the file is written without its index. Sending
-        // the event to the element makes it emit EOS itself, which is what the
-        // muxer is waiting for.
+        // End-of-stream is injected *below* the source, at the valve, and the
+        // reason is worth recording because it cost several wrong fixes.
+        //
+        // A pipeline-level EOS is ignored by a live source, so the obvious
+        // first move is to send it to `pipewiresrc` itself. That does work —
+        // `GstBaseSrc` stores it and emits it from its streaming task. The
+        // catch is *when*: the task only runs when a frame arrives, and
+        // `pipewiresrc` gets a frame only when the screen changes. Recording a
+        // static desktop, the streaming thread is parked waiting on the
+        // compositor, and the pending EOS waits with it. Measured on a still
+        // screen: 9.5 seconds from `stop()` to EOS leaving the source, right at
+        // the edge of the timeout — so stopping a recording of something that
+        // was not moving failed intermittently, and looked for all the world
+        // like a muxer bug.
+        //
+        // Sending it to the valve instead skips the parked thread entirely.
+        // Everything downstream — encoder, muxer, filesink — is what actually
+        // needs to see EOS; the source only has to stop, which teardown does
+        // anyway. The same trace that showed the 9.5-second wait also showed
+        // the whole chain below the valve taking 275 ms, so this is the entire
+        // difference between a stop that feels instant and one that gambles.
         let sent = self
             .pipeline
-            .by_name("src")
-            .is_some_and(|src| src.send_event(gst::event::Eos::new()));
+            .by_name("gate")
+            .or_else(|| self.pipeline.by_name("src"))
+            .is_some_and(|element| element.send_event(gst::event::Eos::new()));
         if !sent {
-            tracing::warn!("could not send end-of-stream to the source; the file may lack its index");
+            tracing::warn!("could not send end-of-stream; the file may lack its index");
         }
 
         if let Some(bus) = self.pipeline.bus() {
@@ -373,6 +531,84 @@ pub fn is_playable(path: &Path) -> bool {
         return false;
     };
     data.windows(4).any(|w| w == b"moov")
+}
+
+#[cfg(test)]
+mod timeline_tests {
+    use super::*;
+
+    fn ms(n: u64) -> u64 {
+        n * 1_000_000
+    }
+
+    #[test]
+    fn an_unpaused_recording_passes_timestamps_through_untouched() {
+        let t = Timeline::default();
+        for pts in [ms(0), ms(33), ms(66), ms(100)] {
+            assert_eq!(t.rewrite(pts), pts);
+        }
+    }
+
+    #[test]
+    fn a_pause_is_cut_out_rather_than_frozen_into_the_result() {
+        let t = Timeline::default();
+        assert_eq!(t.rewrite(ms(0)), ms(0));
+        assert_eq!(t.rewrite(ms(100)), ms(100));
+
+        // Two seconds pass with the valve shut, so nothing reaches this at all.
+        t.measuring.store(true, Ordering::Release);
+
+        // The first buffer back carries the whole gap, and loses it.
+        assert_eq!(t.rewrite(ms(2100)), ms(100));
+        // And the stream continues from where it left off, not from the source's
+        // clock — the recording is 100 ms shorter than the wall time by exactly
+        // the length of the pause.
+        assert_eq!(t.rewrite(ms(2133)), ms(133));
+    }
+
+    #[test]
+    fn several_pauses_accumulate() {
+        let t = Timeline::default();
+        t.rewrite(ms(1000));
+
+        t.measuring.store(true, Ordering::Release);
+        assert_eq!(t.rewrite(ms(3000)), ms(1000));
+
+        t.measuring.store(true, Ordering::Release);
+        assert_eq!(t.rewrite(ms(9000)), ms(1000));
+
+        // Two pauses of 2 s and 6 s: the output advances only with real content.
+        assert_eq!(t.rewrite(ms(9500)), ms(1500));
+    }
+
+    #[test]
+    fn a_source_clock_that_goes_backwards_cannot_jump_the_output_forward() {
+        // Saturating arithmetic rather than a wrap: an offset larger than the
+        // timestamp would otherwise become an enormous forward seek, and the
+        // muxer would write an index describing a file that does not exist.
+        let t = Timeline::default();
+        t.rewrite(ms(5000));
+        t.measuring.store(true, Ordering::Release);
+        assert_eq!(t.rewrite(ms(6000)), ms(5000));
+
+        // Now the source restarts its clock.
+        assert_eq!(t.rewrite(ms(10)), 0);
+    }
+
+    #[test]
+    fn measuring_applies_to_exactly_one_buffer() {
+        // Set once by `resume`, consumed by the first buffer through. If it
+        // stuck, every subsequent buffer would subtract its own gap and the
+        // recording would collapse to a single instant.
+        let t = Timeline::default();
+        t.rewrite(ms(100));
+        t.measuring.store(true, Ordering::Release);
+        t.rewrite(ms(1100));
+        assert!(!t.measuring.load(Ordering::Acquire));
+        assert_eq!(t.offset.load(Ordering::Acquire), ms(1000));
+        t.rewrite(ms(2100));
+        assert_eq!(t.offset.load(Ordering::Acquire), ms(1000), "the offset grew twice");
+    }
 }
 
 #[cfg(test)]

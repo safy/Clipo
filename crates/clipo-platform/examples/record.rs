@@ -14,8 +14,14 @@ use std::time::{Duration, Instant};
 use clipo_platform::{paths, FileTokenStore, RecordConfig, Recorder};
 
 fn main() {
+    // EnvFilter rather than `with_max_level`, which pins the ceiling at INFO
+    // and silently discards RUST_LOG — so the debug lines this example exists
+    // to show could not be turned on at all.
     tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::INFO)
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
         .with_target(false)
         .init();
 
@@ -45,12 +51,16 @@ fn main() {
     println!("  encoder: {}", recorder.encoder());
     println!("  início em {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
 
-    std::thread::sleep(Duration::from_secs(secs / 2));
-    recorder.pause();
-    println!("  pausado {}s", secs / 2);
-    std::thread::sleep(Duration::from_secs(1));
-    recorder.resume();
-    std::thread::sleep(Duration::from_secs(secs / 2));
+    if std::env::var_os("NO_PAUSE").is_some() {
+        std::thread::sleep(Duration::from_secs(secs));
+    } else {
+        std::thread::sleep(Duration::from_secs(secs / 2));
+        recorder.pause();
+        println!("  pausado 1s");
+        std::thread::sleep(Duration::from_secs(1));
+        recorder.resume();
+        std::thread::sleep(Duration::from_secs(secs / 2));
+    }
 
     let t = Instant::now();
     match recorder.stop() {
