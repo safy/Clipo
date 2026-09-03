@@ -61,20 +61,27 @@ jobs:
       - name: Show the pinned toolchain
         run: rustc --version && cargo --version
 
-      # clipo-platform's Linux half links GStreamer, which reads frames off the
-      # PipeWire node the ScreenCast portal hands out. Headers only — nothing
-      # here runs a pipeline, since a runner has no compositor and no portal.
-      - name: GStreamer development headers
+      # GStreamer for clipo-platform's Linux capture path, which reads frames
+      # off the PipeWire node the ScreenCast portal hands out; xkbcommon and
+      # fontconfig for Slint's winit backend in clipo-selection. Headers only —
+      # nothing here opens a window or a pipeline, since a runner has neither a
+      # compositor nor a portal.
+      - name: System development headers
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libxkbcommon-dev libfontconfig1-dev
 
       - uses: Swatinem/rust-cache@v2
 
       # Keep this list in sync with the crates that build off Windows.
       # clipo-capture / clipo-overlay / the root app are deliberately absent —
       # they are Win32 by design and cannot build here.
+      #
+      # clipo-selection is on the list because it is genuinely cross-platform:
+      # both systems draw the region-selection UI themselves, so it is one
+      # implementation, and this job is what keeps it building off Windows.
       #
       # clipo-platform is on the list for a different reason than the others:
       # it is *expected* to contain platform code, and this job proves the
@@ -83,10 +90,10 @@ jobs:
       # end-to-end capture is an example, not a test, because it needs a live
       # compositor and a human to answer a consent dialog.
       - name: Clippy
-        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net -p clipo-platform --all-targets -- -D warnings
+        run: cargo clippy -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test -p clipo-core -p clipo-image -p clipo-net -p clipo-platform
+        run: cargo test -p clipo-core -p clipo-image -p clipo-net -p clipo-platform -p clipo-selection
 
   formatting:
     name: Line endings

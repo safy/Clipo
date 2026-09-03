@@ -1,0 +1,200 @@
+// Region-selection overlay.
+//
+// The whole surface is a still image of the desktop, captured a moment before
+// this window appeared. That freeze is what makes the dim reliable: the
+// background is a picture, so nothing — a topmost window, a panel, a video
+// playing underneath — can composite over it or change while the user drags.
+//
+// Everything here works in the window's own logical coordinates. Converting to
+// frame pixels happens in Rust, where it can be tested, because the two spaces
+// differ by the display's scale factor and getting that wrong is how a
+// selection ends up capturing the wrong part of the screen.
+
+export component SelectionWindow inherits Window {
+    // The frozen desktop. Fills the window exactly — the window is fullscreen
+    // on the monitor this frame came from.
+    in property <image> frozen;
+    in property <bool> show-magnifier: true;
+    // Source dimensions, so the loupe can clip in the image's own pixel space.
+    in property <int> frame-w;
+    in property <int> frame-h;
+
+    // Live drag state, in logical window coordinates.
+    out property <length> sel-x: min(root.press-x, root.cur-x);
+    out property <length> sel-y: min(root.press-y, root.cur-y);
+    out property <length> sel-w: abs(root.cur-x - root.press-x);
+    out property <length> sel-h: abs(root.cur-y - root.press-y);
+    out property <bool> dragging: false;
+
+    private property <length> press-x;
+    private property <length> press-y;
+    private property <length> cur-x;
+    private property <length> cur-y;
+    // Where the pointer is even before a drag starts, so the loupe can track it.
+    private property <length> hover-x;
+    private property <length> hover-y;
+
+    callback confirmed(length, length, length, length);
+    callback cancelled();
+
+    title: "Clipo — selecionar região";
+    background: transparent;
+    forward-focus: keys;
+
+    // The frozen desktop.
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.frozen;
+        image-fit: fill;
+    }
+
+    // The dim. 95/255 ≈ 37%, the same value the Win32 overlay uses, so the two
+    // read as the same product.
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: #0000005f;
+    }
+
+    // The selection: the frozen frame again, undimmed, clipped to the drag
+    // rectangle. Showing the *image* rather than a transparent hole is what
+    // keeps the selection crisp — a hole would reveal the live desktop, which
+    // is the thing the freeze exists to avoid.
+    if root.sel-w > 0px && root.sel-h > 0px: Rectangle {
+        x: root.sel-x;
+        y: root.sel-y;
+        width: root.sel-w;
+        height: root.sel-h;
+        clip: true;
+
+        Image {
+            x: -parent.x;
+            y: -parent.y;
+            width: root.width;
+            height: root.height;
+            source: root.frozen;
+            image-fit: fill;
+        }
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-width: 1px;
+            border-color: #ffffff;
+            background: transparent;
+        }
+    }
+
+    // Dimensions badge. Sits above the selection, or below it when the drag
+    // started near the top edge and there is no room.
+    if root.sel-w > 0px && root.sel-h > 0px: Rectangle {
+        x: min(max(0px, root.sel-x), root.width - 120px);
+        y: root.sel-y > 34px ? root.sel-y - 30px : root.sel-y + root.sel-h + 6px;
+        width: 120px;
+        height: 24px;
+        border-radius: 4px;
+        background: #000000cc;
+
+        Text {
+            text: round(root.sel-w / 1px) + " × " + round(root.sel-h / 1px);
+            color: #ffffff;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    // 4x pixel loupe. `source-clip` does the zoom: a 30px window of the source
+    // drawn into 120px means each source pixel covers four, with no scaling
+    // pass of our own and no second copy of the frame.
+    if root.show-magnifier: Rectangle {
+        property <length> size: 120px;
+        property <int> src: 30;
+        // Offset from the cursor, flipped near the right/bottom edges so the
+        // loupe never falls off-screen.
+        x: root.hover-x + 20px + self.size < root.width
+            ? root.hover-x + 20px
+            : root.hover-x - 20px - self.size;
+        y: root.hover-y + 20px + self.size < root.height
+            ? root.hover-y + 20px
+            : root.hover-y - 20px - self.size;
+        width: self.size;
+        height: self.size;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: #ffffff66;
+        clip: true;
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.frozen;
+            image-fit: fill;
+            // Cursor position mapped from logical window space into the
+            // source image's pixel space, then centred on the clip window.
+            source-clip-x: round(root.hover-x / root.width * root.frame-w) - parent.src / 2;
+            source-clip-y: round(root.hover-y / root.height * root.frame-h) - parent.src / 2;
+            source-clip-width: parent.src;
+            source-clip-height: parent.src;
+        }
+
+        // Crosshair on the exact pixel under the cursor.
+        Rectangle {
+            x: parent.size / 2 - 0.5px;
+            width: 1px;
+            height: 100%;
+            background: #ff174488;
+        }
+        Rectangle {
+            y: parent.size / 2 - 0.5px;
+            width: 100%;
+            height: 1px;
+            background: #ff174488;
+        }
+    }
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        moved => {
+            root.hover-x = self.mouse-x;
+            root.hover-y = self.mouse-y;
+            if (self.pressed) {
+                root.cur-x = self.mouse-x;
+                root.cur-y = self.mouse-y;
+            }
+        }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                root.press-x = self.mouse-x;
+                root.press-y = self.mouse-y;
+                root.cur-x = self.mouse-x;
+                root.cur-y = self.mouse-y;
+                root.dragging = true;
+            }
+            if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                root.dragging = false;
+                // A click with no drag is a cancel, not a zero-sized capture:
+                // it is what a user does when they change their mind.
+                if (root.sel-w >= 4px && root.sel-h >= 4px) {
+                    root.confirmed(root.sel-x, root.sel-y, root.sel-w, root.sel-h);
+                } else {
+                    root.cancelled();
+                }
+            }
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            reject
+        }
+    }
+}

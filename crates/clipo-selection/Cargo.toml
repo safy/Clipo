@@ -1,0 +1,54 @@
+# The region-selection overlay: a fullscreen window over a frozen frame.
+#
+# Not in clipo-platform on purpose. Both Windows and Linux draw this UI
+# themselves — what differs is only the rendering technology — so it is one
+# feature with one implementation, not a platform difference. Today the Windows
+# build still uses the Win32 overlay in clipo-overlay; the intent is that this
+# replaces it, deleting ~1300 lines of GDI and leaving a single loupe, badge and
+# drag rectangle to maintain.
+#
+# Builds anywhere Slint does, which is how it gets tested at all.
+[package]
+name = "clipo-selection"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+# Same bar as the root package and clipo-image, for the same reason: this crate
+# is coordinate maths between three spaces — logical window pixels, physical
+# window pixels and frame pixels — so deliberate casts are on most lines. The
+# leaner workspace set would bury 15 intentional conversions in noise. Each cast
+# that is actually load-bearing carries a proof in a comment where it sits.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+doc_markdown = "allow"
+too_long_first_doc_paragraph = "allow"
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+many_single_char_names = "allow"
+
+[dependencies]
+clipo-core.workspace = true
+slint = "1"
+
+# The example composes the real capture path, so it needs the platform crate and
+# the image ops — but the library itself depends on neither.
+[dev-dependencies]
+clipo-platform.workspace = true
+clipo-image.workspace = true
+png = "0.17"
+
+[build-dependencies]
+slint-build = "1"

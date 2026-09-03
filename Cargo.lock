@@ -1064,6 +1064,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "clipo-selection"
+version = "0.1.2"
+dependencies = [
+ "clipo-core",
+ "clipo-image",
+ "clipo-platform",
+ "png 0.17.16",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "clru"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

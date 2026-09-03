@@ -29,6 +29,9 @@ clipo-net = { path = "crates/clipo-net" }
 # The platform seam: coarse-grained, so it is crossed once per user action
 # rather than once per frame. See the crate docs for why that matters.
 clipo-platform = { path = "crates/clipo-platform" }
+# The selection overlay. Not platform code — both systems draw it themselves —
+# so it is one implementation that happens to build anywhere Slint does.
+clipo-selection = { path = "crates/clipo-selection" }
 thiserror = "2"
 # Shared with clipo-image, so the version lives here rather than in two manifests.
 tiny-skia = "0.11"
