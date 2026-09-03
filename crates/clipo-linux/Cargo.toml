@@ -35,6 +35,7 @@ clipo-platform.workspace = true
 clipo-selection.workspace = true
 clipo-settings.workspace = true
 clipo-ui.workspace = true
+clipo-editor.workspace = true
 chrono.workspace = true
 slint = "1"
 tracing.workspace = true

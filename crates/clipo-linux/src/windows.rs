@@ -18,8 +18,10 @@
 
 use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 
-use clipo_ui::{HistoryWindow, ViewerWindow};
+use clipo_editor::EditorState;
+use clipo_ui::{EditorWindow, HistoryWindow, ViewerWindow};
 use slint::ComponentHandle as _;
 
 use crate::gallery;
@@ -34,19 +36,28 @@ struct Browse {
 thread_local! {
     static HISTORY: RefCell<Option<HistoryWindow>> = const { RefCell::new(None) };
     static VIEWER: RefCell<Option<ViewerWindow>> = const { RefCell::new(None) };
+    static EDITOR: RefCell<Option<EditorWindow>> = const { RefCell::new(None) };
     static BROWSE: RefCell<Browse> = RefCell::new(Browse::default());
+    /// The editor's document: the image, its annotations, the undo stack. It
+    /// outlives any one open, which is what makes reopening the same capture
+    /// pick up where the user left off.
+    static EDITOR_STATE: Rc<RefCell<EditorState>> =
+        Rc::new(RefCell::new(EditorState::default()));
 }
 
 /// Build both windows and connect their callbacks. Call once, on the UI thread.
 pub fn build() -> Result<(), slint::PlatformError> {
     let history = HistoryWindow::new()?;
     let viewer = ViewerWindow::new()?;
+    let editor = EditorWindow::new()?;
 
     wire_history(&history);
     wire_viewer(&viewer);
+    EDITOR_STATE.with(|state| clipo_editor::wire_editor(&editor, state));
 
     HISTORY.with(|c| *c.borrow_mut() = Some(history));
     VIEWER.with(|c| *c.borrow_mut() = Some(viewer));
+    EDITOR.with(|c| *c.borrow_mut() = Some(editor));
     Ok(())
 }
 
@@ -187,6 +198,27 @@ fn delete(path: &std::path::Path) {
     }
 }
 
+/// Open a capture in the annotation editor.
+pub fn show_editor(path: &std::path::Path) {
+    EDITOR.with(|cell| {
+        let borrowed = cell.borrow();
+        let Some(editor) = borrowed.as_ref() else {
+            tracing::error!("the editor window was never built");
+            return;
+        };
+        EDITOR_STATE.with(|state| {
+            clipo_editor::open_editor(&editor.as_weak(), state, path.to_path_buf(), |e| {
+                // Wayland gives a client no way to place or size a window from
+                // the outside, so there is no remembered geometry to restore:
+                // the compositor decides, and asking again would be a lie.
+                if let Err(err) = e.show() {
+                    tracing::error!(error = %err, "show editor");
+                }
+            });
+        });
+    });
+}
+
 /// A callback the shell does not implement yet. Says so rather than pretending.
 fn unimplemented(what: &str) {
     tracing::warn!("{what} is not available in the Linux shell yet");
@@ -256,7 +288,7 @@ fn wire_history(history: &HistoryWindow) {
         }
     });
 
-    history.on_edit_capture(|_| unimplemented("the annotation editor"));
+    history.on_edit_capture(|path| show_editor(std::path::Path::new(path.as_str())));
     history.on_ocr_capture(|_| unimplemented("text extraction"));
     history.on_export_gif(|_| unimplemented("GIF export"));
     history.on_upload_capture(|_| unimplemented("cloud upload"));
@@ -344,7 +376,11 @@ fn wire_viewer(viewer: &ViewerWindow) {
     });
 
     viewer.on_ocr(|| unimplemented("text extraction"));
-    viewer.on_edit(|| unimplemented("the annotation editor"));
+    viewer.on_edit(|| {
+        if let Some(path) = current() {
+            show_editor(&path);
+        }
+    });
     viewer.on_upload(|| unimplemented("cloud upload"));
     viewer.on_copy_link(|| unimplemented("copying an upload link"));
 }

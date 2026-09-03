@@ -176,7 +176,7 @@ pub fn populate(window: &slint::Weak<HistoryWindow>, dir: PathBuf, cache: PathBu
                     .map(|(path, modified_ms, kind, image)| Entry {
                         thumb: old
                             .remove(&(path.clone(), modified_ms))
-                            .or_else(|| image.as_ref().map(to_slint_image))
+                            .or_else(|| image.as_ref().map(clipo_ui::to_slint_image))
                             .unwrap_or_default(),
                         path,
                         modified_ms,
@@ -210,22 +210,6 @@ fn load_thumb(path: &Path, cache: &Path) -> Option<clipo_core::CapturedImage> {
     clipo_image::decode_to_bgra(&sidecar).ok().or(Some(full))
 }
 
-/// BGRA capture to a Slint RGBA image.
-fn to_slint_image(img: &clipo_core::CapturedImage) -> slint::Image {
-    let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(img.width, img.height);
-    let bytes = buf.make_mut_bytes();
-    for (dst, src) in bytes
-        .as_chunks_mut::<4>()
-        .0
-        .iter_mut()
-        .zip(img.bgra.as_chunks::<4>().0)
-    {
-        let p = u32::from_le_bytes(*src);
-        let rgba = (p & 0xFF00_FF00) | ((p & 0x0000_00FF) << 16) | ((p >> 16) & 0x0000_00FF);
-        *dst = rgba.to_le_bytes();
-    }
-    slint::Image::from_rgba8(buf)
-}
 
 /// The viewer's browse list: every sibling of `path` in its folder, and where
 /// `path` sits among them, so the arrow keys have somewhere to go.

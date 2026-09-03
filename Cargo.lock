@@ -968,6 +968,7 @@ dependencies = [
  "chrono",
  "clipo-capture",
  "clipo-core",
+ "clipo-editor",
  "clipo-image",
  "clipo-net",
  "clipo-overlay",
@@ -1018,6 +1019,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "clipo-editor"
+version = "0.1.2"
+dependencies = [
+ "clipo-core",
+ "clipo-image",
+ "clipo-platform",
+ "clipo-ui",
+ "slint",
+ "tracing",
+]
+
+[[package]]
 name = "clipo-image"
 version = "0.1.2"
 dependencies = [
@@ -1034,6 +1047,7 @@ version = "0.1.2"
 dependencies = [
  "chrono",
  "clipo-core",
+ "clipo-editor",
  "clipo-image",
  "clipo-platform",
  "clipo-selection",
@@ -1096,6 +1110,7 @@ dependencies = [
  "clipo-core",
  "clipo-image",
  "clipo-platform",
+ "clipo-ui",
  "png 0.17.16",
  "slint",
  "slint-build",
@@ -1115,6 +1130,7 @@ dependencies = [
 name = "clipo-ui"
 version = "0.1.2"
 dependencies = [
+ "clipo-core",
  "slint",
  "slint-build",
 ]

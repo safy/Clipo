@@ -36,6 +36,8 @@ clipo-selection = { path = "crates/clipo-selection" }
 # file association, self-update — stays platform-side; the shape does not.
 # Every window the app shows, compiled once and shared by both shells.
 clipo-ui = { path = "crates/clipo-ui" }
+# The annotation editor's callback wiring; the maths is in clipo-image.
+clipo-editor = { path = "crates/clipo-editor" }
 clipo-settings = { path = "crates/clipo-settings" }
 # The Linux shell. Staging only — it merges into the root package once
 # src/main.rs composes the seam instead of calling Win32 directly.
@@ -131,6 +133,8 @@ clipo-net = { workspace = true }
 clipo-settings = { workspace = true }
 # Every window, compiled once here rather than by this package's build script.
 clipo-ui = { workspace = true }
+# The editor's window wiring, shared with the Linux shell.
+clipo-editor = { workspace = true }
 dirs = { workspace = true }
 arboard = { workspace = true }
 # Local-calendar date bucketing for the history (Today/Yesterday/month names).

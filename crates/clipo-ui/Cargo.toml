@@ -20,6 +20,7 @@ authors.workspace = true
 workspace = true
 
 [dependencies]
+clipo-core.workspace = true
 slint = { version = "1", features = ["raw-window-handle-06"] }
 
 [build-dependencies]

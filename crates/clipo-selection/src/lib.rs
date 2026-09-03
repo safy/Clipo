@@ -59,7 +59,7 @@ impl Selection {
         done: impl Fn(Option<Rect>) + 'static,
     ) -> Result<(), slint::PlatformError> {
         let (frame_w, frame_h) = (frame.width, frame.height);
-        self.window.set_frozen(to_slint_image(frame));
+        self.window.set_frozen(clipo_ui::to_slint_image(frame));
         self.window.set_frame_w(frame_w as i32);
         self.window.set_frame_h(frame_h as i32);
 
@@ -152,26 +152,6 @@ pub fn to_frame_rect(
     }
 }
 
-/// BGRA capture to a Slint RGBA image.
-///
-/// The same channel swizzle the app uses elsewhere: one 32-bit read and write
-/// per pixel instead of four byte operations, which matters because this runs
-/// over a full frame every time the overlay opens.
-fn to_slint_image(img: &CapturedImage) -> slint::Image {
-    let mut buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(img.width, img.height);
-    let bytes = buf.make_mut_bytes();
-    for (dst, src) in bytes
-        .as_chunks_mut::<4>()
-        .0
-        .iter_mut()
-        .zip(img.bgra.as_chunks::<4>().0)
-    {
-        let p = u32::from_le_bytes(*src);
-        let rgba = (p & 0xFF00_FF00) | ((p & 0x0000_00FF) << 16) | ((p >> 16) & 0x0000_00FF);
-        *dst = rgba.to_le_bytes();
-    }
-    slint::Image::from_rgba8(buf)
-}
 
 #[cfg(test)]
 mod tests {

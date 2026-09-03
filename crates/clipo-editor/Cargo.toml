@@ -1,0 +1,47 @@
+# The annotation editor's window wiring.
+#
+# The maths — compositing, shape geometry, hit-testing, glyph rasterisation —
+# is in clipo-image and has been shared since it was extracted. This is the
+# other half: which callback does what, how a drag becomes a shape, what undo
+# restores. It lived in main.rs, which meant only the Windows shell could open
+# an editor.
+#
+# It moved almost unchanged, because it turned out to touch nothing platform
+# specific: 471 lines of callback wiring whose only outside references were a
+# thumbnail path and a JPEG encoder.
+[package]
+name = "clipo-editor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+# The root package's bar, because this is the root package's code, and the same
+# coordinate maths that justified it there.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+doc_markdown = "allow"
+too_long_first_doc_paragraph = "allow"
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+many_single_char_names = "allow"
+too_many_lines = "allow"
+
+[dependencies]
+clipo-core.workspace = true
+clipo-image.workspace = true
+clipo-platform.workspace = true
+clipo-ui.workspace = true
+slint = "1"
+tracing.workspace = true

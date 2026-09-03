@@ -41,6 +41,7 @@ many_single_char_names = "allow"
 
 [dependencies]
 clipo-core.workspace = true
+clipo-ui.workspace = true
 slint = "1"
 
 # The example composes the real capture path, so it needs the platform crate and
