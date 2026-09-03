@@ -5,9 +5,13 @@
 // background is a picture, so nothing — a topmost window, a panel, a video
 // playing underneath — can composite over it or change while the user drags.
 //
-// Everything here works in the window's own logical coordinates. Converting to
-// frame pixels happens in Rust, where it can be tested, because the two spaces
-// differ by the display's scale factor and getting that wrong is how a
+// Every constant here is taken from the Win32 overlay this is meant to replace,
+// so the two read as the same product rather than as two tools that happen to
+// do the same job. The values are named where they appear.
+//
+// Layout works in the window's own logical coordinates. Converting a selection
+// to frame pixels happens in Rust, where it can be tested, because the two
+// spaces differ by the display's scale factor and getting that wrong is how a
 // selection ends up capturing the wrong part of the screen.
 
 export component SelectionWindow inherits Window {
@@ -15,7 +19,8 @@ export component SelectionWindow inherits Window {
     // on the monitor this frame came from.
     in property <image> frozen;
     in property <bool> show-magnifier: true;
-    // Source dimensions, so the loupe can clip in the image's own pixel space.
+    // Source dimensions, so the loupe can clip in the image's own pixel space
+    // and the badge can report the size of the image the user will actually get.
     in property <int> frame-w;
     in property <int> frame-h;
 
@@ -30,9 +35,27 @@ export component SelectionWindow inherits Window {
     private property <length> press-y;
     private property <length> cur-x;
     private property <length> cur-y;
-    // Where the pointer is even before a drag starts, so the loupe can track it.
+    // Where the pointer is even before a drag starts, so the loupe tracks it.
     private property <length> hover-x;
     private property <length> hover-y;
+
+    // ── metrics, from clipo-overlay ──
+    private property <length> mag-size: 120px;      // MAG_VIEW_SIZE
+    private property <int> mag-src: 30;             // MAG_SOURCE_SIZE, so 4x
+    private property <length> mag-offset: 20px;     // MAG_CURSOR_OFFSET
+    private property <length> label-w: 120px;       // LABEL_WIDTH
+    private property <length> label-h: 26px;        // LABEL_HEIGHT
+    private property <length> label-gap: 4px;       // LABEL_BELOW_MAG_GAP
+    private property <length> label-cursor-off: 16px; // LABEL_CURSOR_OFFSET
+
+    // The loupe's placement, computed once: the label hangs off it, so both
+    // have to agree about where it ended up.
+    private property <length> mag-x: root.hover-x + root.mag-offset + root.mag-size < root.width
+        ? root.hover-x + root.mag-offset
+        : root.hover-x - root.mag-offset - root.mag-size;
+    private property <length> mag-y: root.hover-y + root.mag-offset + root.mag-size < root.height
+        ? root.hover-y + root.mag-offset
+        : root.hover-y - root.mag-offset - root.mag-size;
 
     callback confirmed(length, length, length, length);
     callback cancelled();
@@ -49,8 +72,7 @@ export component SelectionWindow inherits Window {
         image-fit: fill;
     }
 
-    // The dim. 95/255 ≈ 37%, the same value the Win32 overlay uses, so the two
-    // read as the same product.
+    // The dim. 95/255 ≈ 37% — DIMMER_ALPHA.
     Rectangle {
         width: 100%;
         height: 100%;
@@ -58,9 +80,9 @@ export component SelectionWindow inherits Window {
     }
 
     // The selection: the frozen frame again, undimmed, clipped to the drag
-    // rectangle. Showing the *image* rather than a transparent hole is what
-    // keeps the selection crisp — a hole would reveal the live desktop, which
-    // is the thing the freeze exists to avoid.
+    // rectangle. Showing the *image* rather than punching a transparent hole is
+    // what keeps it crisp — a hole would reveal the live desktop, which is the
+    // thing the freeze exists to avoid.
     if root.sel-w > 0px && root.sel-h > 0px: Rectangle {
         x: root.sel-x;
         y: root.sel-y;
@@ -77,6 +99,8 @@ export component SelectionWindow inherits Window {
             image-fit: fill;
         }
 
+        // 1px white outline on the dim/bright boundary, so the edge reads
+        // clearly even over bright content.
         Rectangle {
             width: 100%;
             height: 100%;
@@ -86,44 +110,15 @@ export component SelectionWindow inherits Window {
         }
     }
 
-    // Dimensions badge. Sits above the selection, or below it when the drag
-    // started near the top edge and there is no room.
-    if root.sel-w > 0px && root.sel-h > 0px: Rectangle {
-        x: min(max(0px, root.sel-x), root.width - 120px);
-        y: root.sel-y > 34px ? root.sel-y - 30px : root.sel-y + root.sel-h + 6px;
-        width: 120px;
-        height: 24px;
-        border-radius: 4px;
-        background: #000000cc;
-
-        Text {
-            text: round(root.sel-w / 1px) + " × " + round(root.sel-h / 1px);
-            color: #ffffff;
-            font-size: 13px;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            width: 100%;
-            height: 100%;
-        }
-    }
-
     // 4x pixel loupe. `source-clip` does the zoom: a 30px window of the source
     // drawn into 120px means each source pixel covers four, with no scaling
     // pass of our own and no second copy of the frame.
     if root.show-magnifier: Rectangle {
-        property <length> size: 120px;
-        property <int> src: 30;
-        // Offset from the cursor, flipped near the right/bottom edges so the
-        // loupe never falls off-screen.
-        x: root.hover-x + 20px + self.size < root.width
-            ? root.hover-x + 20px
-            : root.hover-x - 20px - self.size;
-        y: root.hover-y + 20px + self.size < root.height
-            ? root.hover-y + 20px
-            : root.hover-y - 20px - self.size;
-        width: self.size;
-        height: self.size;
-        border-radius: 12px;
+        x: root.mag-x;
+        y: root.mag-y;
+        width: root.mag-size;
+        height: root.mag-size;
+        border-radius: 12px;          // MAG_CORNER_RADIUS
         border-width: 1px;
         border-color: #ffffff66;
         clip: true;
@@ -133,26 +128,64 @@ export component SelectionWindow inherits Window {
             height: 100%;
             source: root.frozen;
             image-fit: fill;
-            // Cursor position mapped from logical window space into the
-            // source image's pixel space, then centred on the clip window.
-            source-clip-x: round(root.hover-x / root.width * root.frame-w) - parent.src / 2;
-            source-clip-y: round(root.hover-y / root.height * root.frame-h) - parent.src / 2;
-            source-clip-width: parent.src;
-            source-clip-height: parent.src;
+            // Cursor position mapped from logical window space into the source
+            // image's pixel space, then centred on the clip window.
+            source-clip-x: round(root.hover-x / root.width * root.frame-w) - root.mag-src / 2;
+            source-clip-y: round(root.hover-y / root.height * root.frame-h) - root.mag-src / 2;
+            source-clip-width: root.mag-src;
+            source-clip-height: root.mag-src;
         }
 
-        // Crosshair on the exact pixel under the cursor.
+        // A 1px white box around the single pixel under the cursor — not a
+        // crosshair. At 4x that pixel is 4px wide and starts at 15/30 of the
+        // view, so the outline sits one pixel outside it on each side.
         Rectangle {
-            x: parent.size / 2 - 0.5px;
-            width: 1px;
-            height: 100%;
-            background: #ff174488;
+            x: root.mag-size / root.mag-src * (root.mag-src / 2) - 1px;
+            y: root.mag-size / root.mag-src * (root.mag-src / 2) - 1px;
+            width: root.mag-size / root.mag-src + 2px;
+            height: root.mag-size / root.mag-src + 2px;
+            border-width: 1px;
+            border-color: #ffffff;
+            background: transparent;
         }
-        Rectangle {
-            y: parent.size / 2 - 0.5px;
+    }
+
+    // Dimensions badge. It follows the cursor rather than the selection: with
+    // the loupe on it hangs under the loupe (flipping above when there is no
+    // room), and with the loupe off it sits at a fixed offset from the pointer.
+    // Both are clamped to the screen.
+    //
+    // The numbers are FRAME pixels, not logical ones. What the user wants to
+    // know is how big the resulting image will be, and on a 2x display those
+    // differ by a factor of two.
+    if root.sel-w > 0px && root.sel-h > 0px: Rectangle {
+        property <length> raw-x: root.show-magnifier
+            ? root.mag-x + (root.mag-size - root.label-w) / 2
+            : root.hover-x + root.label-cursor-off;
+        property <length> raw-y: root.show-magnifier
+            ? (root.mag-y + root.mag-size + root.label-gap + root.label-h < root.height
+                ? root.mag-y + root.mag-size + root.label-gap
+                : root.mag-y - root.label-gap - root.label-h)
+            : root.hover-y + root.label-cursor-off;
+
+        x: clamp(self.raw-x, 0px, root.width - root.label-w);
+        y: clamp(self.raw-y, 0px, root.height - root.label-h);
+        width: root.label-w;
+        height: root.label-h;
+        // Fluent dark tooltip: #2B2B2B on #F2F2F2, square corners.
+        background: #2b2b2b;
+
+        Text {
+            text: round(root.sel-w / 1px * root.frame-w / (root.width / 1px))
+                + " × "
+                + round(root.sel-h / 1px * root.frame-h / (root.height / 1px));
+            color: #f2f2f2;
+            font-size: 16px;          // LABEL_FONT_HEIGHT
+            font-weight: 600;         // FW_SEMIBOLD
+            horizontal-alignment: center;
+            vertical-alignment: center;
             width: 100%;
-            height: 1px;
-            background: #ff174488;
+            height: 100%;
         }
     }
 
@@ -179,6 +212,7 @@ export component SelectionWindow inherits Window {
                 root.dragging = false;
                 // A click with no drag is a cancel, not a zero-sized capture:
                 // it is what a user does when they change their mind.
+                // MIN_SELECTION_PX = 4.
                 if (root.sel-w >= 4px && root.sel-h >= 4px) {
                     root.confirmed(root.sel-x, root.sel-y, root.sel-w, root.sel-h);
                 } else {
