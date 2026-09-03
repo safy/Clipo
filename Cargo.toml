@@ -32,6 +32,9 @@ clipo-platform = { path = "crates/clipo-platform" }
 # The selection overlay. Not platform code — both systems draw it themselves —
 # so it is one implementation that happens to build anywhere Slint does.
 clipo-selection = { path = "crates/clipo-selection" }
+# The Linux shell. Staging only — it merges into the root package once
+# src/main.rs composes the seam instead of calling Win32 directly.
+clipo-linux = { path = "crates/clipo-linux" }
 thiserror = "2"
 # Shared with clipo-image, so the version lives here rather than in two manifests.
 tiny-skia = "0.11"

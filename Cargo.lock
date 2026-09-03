@@ -1028,6 +1028,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "clipo-linux"
+version = "0.1.2"
+dependencies = [
+ "clipo-core",
+ "clipo-image",
+ "clipo-platform",
+ "clipo-selection",
+ "slint",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "clipo-net"
 version = "0.1.2"
 dependencies = [
@@ -1059,6 +1072,7 @@ dependencies = [
  "clipo-image",
  "dirs 5.0.1",
  "enumflags2",
+ "futures-util",
  "gstreamer",
  "gstreamer-app",
  "gstreamer-video",

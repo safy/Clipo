@@ -42,11 +42,13 @@ clipo-capture.workspace = true
 # regardless, and `pipewiresrc` handles format negotiation — measured at 29-42 ms
 # to the first buffer, so there is nothing to win by hand-rolling it.
 [target.'cfg(target_os = "linux")'.dependencies]
-ashpd = { version = "0.13", features = ["screencast", "notification"] }
+ashpd = { version = "0.13", features = ["screencast", "notification", "global_shortcuts"] }
 # Asking the bus whether anything is showing tray icons. ashpd pulls zbus in
 # anyway; naming it here is what makes that dependency deliberate.
 zbus = "5"
-tokio = { version = "1", features = ["rt", "net", "time"] }
+# Driving the portal's Activated signal stream.
+futures-util = "0.3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time"] }
 gstreamer = "0.24"
 gstreamer-app = "0.24"
 gstreamer-video = "0.24"

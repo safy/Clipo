@@ -1,0 +1,34 @@
+# The Linux shell: a daemon that wires the shared crates together.
+#
+# A staging artifact, not a fork. Everything of substance lives in the crates
+# it composes — capture, selection, image ops, platform integration — and this
+# is only the wiring plus a main loop. When src/main.rs stops calling Win32
+# directly and starts composing the same pieces, the two become one binary and
+# this goes away.
+#
+# It exists now for a reason measurement forced: global shortcuts need the app
+# to be a real, installed application with an identity, so the last open
+# question cannot be answered by an `example`.
+[package]
+name = "clipo-linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "clipo"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clipo-core.workspace = true
+clipo-image.workspace = true
+clipo-platform.workspace = true
+clipo-selection.workspace = true
+slint = "1"
+tracing.workspace = true
+tracing-subscriber = "0.3"

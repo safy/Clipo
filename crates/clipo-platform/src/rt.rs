@@ -27,14 +27,18 @@ static RUNTIME: OnceLock<Option<tokio::runtime::Runtime>> = OnceLock::new();
 
 /// The shared runtime, or `None` if it could not be built.
 ///
-/// Callers block on it from worker threads. It is `current_thread` on purpose:
-/// the work is a handful of D-Bus round trips, not throughput, and a
-/// multi-threaded pool would add threads to a tray app that spends its life
-/// idle.
+/// Two worker threads, which is a deliberate minimum rather than a default.
+/// One would do for capture alone — a handful of D-Bus round trips, no
+/// throughput to speak of — but the daemon also holds a global-shortcut
+/// listener open forever. On a `current_thread` runtime that listener's
+/// `block_on` would own the runtime and every capture would wait behind it, so
+/// the listener is `spawn`ed onto a pool and `block_on` stays free for the
+/// calls that need an answer.
 pub fn shared() -> Option<&'static tokio::runtime::Runtime> {
     RUNTIME
         .get_or_init(|| {
-            tokio::runtime::Builder::new_current_thread()
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
                 .enable_io()
                 .enable_time()
                 .thread_name("clipo-dbus")

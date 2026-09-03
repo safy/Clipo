@@ -38,6 +38,7 @@ mod desktop;
 pub mod paths;
 #[cfg(target_os = "linux")]
 mod rt;
+mod shortcuts;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(windows)]
@@ -45,6 +46,7 @@ mod windows;
 
 pub use clipboard::{Clipboard, ClipboardError};
 pub use desktop::{notify, tray_support, NotifyError, TraySupport};
+pub use shortcuts::{bind as bind_shortcuts, Bound, ShortcutError, ShortcutSpec};
 #[cfg(target_os = "linux")]
 pub use linux::Screens;
 #[cfg(windows)]
