@@ -41,6 +41,7 @@ clipo-editor = { path = "crates/clipo-editor" }
 clipo-settings = { path = "crates/clipo-settings" }
 # The Linux shell. Staging only — it merges into the root package once
 # src/main.rs composes the seam instead of calling Win32 directly.
+clipo-ocr = { path = "crates/clipo-ocr" }
 clipo-linux = { path = "crates/clipo-linux" }
 thiserror = "2"
 # Shared with clipo-image, so the version lives here rather than in two manifests.

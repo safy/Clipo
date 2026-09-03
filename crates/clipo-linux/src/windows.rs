@@ -21,7 +21,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use clipo_editor::EditorState;
-use clipo_ui::{EditorWindow, HistoryWindow, ViewerWindow};
+use clipo_ui::{EditorWindow, HistoryWindow, OcrWindow, ViewerWindow};
 use slint::ComponentHandle as _;
 
 use crate::gallery;
@@ -37,6 +37,7 @@ thread_local! {
     static HISTORY: RefCell<Option<HistoryWindow>> = const { RefCell::new(None) };
     static VIEWER: RefCell<Option<ViewerWindow>> = const { RefCell::new(None) };
     static EDITOR: RefCell<Option<EditorWindow>> = const { RefCell::new(None) };
+    static OCR: RefCell<Option<OcrWindow>> = const { RefCell::new(None) };
     static BROWSE: RefCell<Browse> = RefCell::new(Browse::default());
     /// The editor's document: the image, its annotations, the undo stack. It
     /// outlives any one open, which is what makes reopening the same capture
@@ -50,14 +51,17 @@ pub fn build() -> Result<(), slint::PlatformError> {
     let history = HistoryWindow::new()?;
     let viewer = ViewerWindow::new()?;
     let editor = EditorWindow::new()?;
+    let ocr = OcrWindow::new()?;
 
     wire_history(&history);
+    wire_ocr(&ocr);
     wire_viewer(&viewer);
     EDITOR_STATE.with(|state| clipo_editor::wire_editor(&editor, state));
 
     HISTORY.with(|c| *c.borrow_mut() = Some(history));
     VIEWER.with(|c| *c.borrow_mut() = Some(viewer));
     EDITOR.with(|c| *c.borrow_mut() = Some(editor));
+    OCR.with(|c| *c.borrow_mut() = Some(ocr));
     Ok(())
 }
 
@@ -223,6 +227,71 @@ pub fn show_editor(path: &std::path::Path) {
     });
 }
 
+/// Read the text in a capture and show it.
+///
+/// Off the UI thread: recognition takes seconds, and the very first call also
+/// downloads the models. Blocking the event loop for that would freeze every
+/// window, including the one about to display the answer.
+pub fn show_ocr(path: &std::path::Path) {
+    let path = path.to_path_buf();
+    if !clipo_ocr::models_ready() {
+        tracing::info!("first text extraction: downloading recognition models (~12 MB)");
+    }
+    std::thread::spawn(move || {
+        let result = clipo_ocr::extract_from_file(&path);
+        let _ = slint::invoke_from_event_loop(move || {
+            OCR.with(|cell| {
+                let borrowed = cell.borrow();
+                let Some(window) = borrowed.as_ref() else { return };
+                match result {
+                    Ok(text) => {
+                        let (chars, words) = text.counts();
+                        window.set_text(text.full_text.as_str().into());
+                        window.set_word_count(i32::try_from(words).unwrap_or(i32::MAX));
+                        window.set_char_count(i32::try_from(chars).unwrap_or(i32::MAX));
+                    }
+                    Err(e) => {
+                        tracing::warn!(error = %e, "text extraction");
+                        // Empty text is the window's own "nothing found" state,
+                        // which is the right thing to show for a failure too:
+                        // the log carries the reason, the user gets no jargon.
+                        window.set_text(slint::SharedString::new());
+                        window.set_char_count(0);
+                    }
+                }
+                if let Err(e) = window.show() {
+                    tracing::error!(error = %e, "show ocr window");
+                }
+            });
+        });
+    });
+}
+
+fn wire_ocr(ocr: &OcrWindow) {
+    let weak = ocr.as_weak();
+    ocr.on_dismiss(move || {
+        if let Some(w) = weak.upgrade() {
+            let _ = w.hide();
+        }
+    });
+    let weak = ocr.as_weak();
+    ocr.on_minimize(move || {
+        if let Some(w) = weak.upgrade() {
+            w.window().set_minimized(true);
+        }
+    });
+    ocr.on_drag_move(|_, _| {});
+
+    let weak = ocr.as_weak();
+    ocr.on_copy_text(move || {
+        let Some(w) = weak.upgrade() else { return };
+        match clipo_platform::copy_text(w.get_text().as_str()) {
+            Ok(()) => w.set_copied(true),
+            Err(e) => tracing::warn!(error = %e, "copy extracted text"),
+        }
+    });
+}
+
 /// A callback the shell does not implement yet. Says so rather than pretending.
 fn unimplemented(what: &str) {
     tracing::warn!("{what} is not available in the Linux shell yet");
@@ -293,7 +362,7 @@ fn wire_history(history: &HistoryWindow) {
     });
 
     history.on_edit_capture(|path| show_editor(std::path::Path::new(path.as_str())));
-    history.on_ocr_capture(|_| unimplemented("text extraction"));
+    history.on_ocr_capture(|path| show_ocr(std::path::Path::new(path.as_str())));
     let weak = history.as_weak();
     history.on_export_gif(move |path| {
         let src = std::path::PathBuf::from(path.as_str());
@@ -402,7 +471,11 @@ fn wire_viewer(viewer: &ViewerWindow) {
         }
     });
 
-    viewer.on_ocr(|| unimplemented("text extraction"));
+    viewer.on_ocr(|| {
+        if let Some(path) = current() {
+            show_ocr(&path);
+        }
+    });
     viewer.on_edit(|| {
         if let Some(path) = current() {
             show_editor(&path);
