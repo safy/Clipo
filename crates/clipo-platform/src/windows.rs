@@ -59,12 +59,9 @@ impl Screens {
             // The engine's "primary" is the whole virtual desktop.
             GrabTarget::FullVirtual | GrabTarget::Screen(_) => engine.capture_primary(),
             GrabTarget::Region(r) => engine.capture_region(r),
-            // These live in the overlay and the window picker, which have not
-            // moved behind the seam yet. Unsupported rather than a panic, so a
-            // caller that reaches here degrades instead of dying.
-            GrabTarget::InteractiveRegion => {
-                return Err(GrabError::Unsupported("interactive region"))
-            }
+            // The window picker still lives in main.rs and has not moved behind
+            // the seam yet. Unsupported rather than a panic, so a caller that
+            // reaches here degrades instead of dying.
             GrabTarget::InteractiveWindow => {
                 return Err(GrabError::Unsupported("interactive window"))
             }

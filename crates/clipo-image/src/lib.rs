@@ -10,7 +10,7 @@
 //! specific — the hardcoded `C:\Windows\Fonts` paths in `editor_font` — is now
 //! injected by the caller through [`set_font_paths`].
 
-use clipo_core::CapturedImage;
+use clipo_core::{CapturedImage, Rect};
 use std::path::PathBuf;
 
 /// One annotation in image-pixel coords. kind: 0 arrow · 1 rectangle.
@@ -999,6 +999,51 @@ pub fn make_checker(dark: bool) -> CapturedImage {
     CapturedImage { width: size, height: size, bgra }
 }
 
+/// Crop `img` to its intersection with `rect`.
+///
+/// Intersection, not clamping — the difference shows up at the edges and the
+/// clamping version is wrong there. Clamping a rectangle that starts past the
+/// right edge slides it back inside and returns a sliver of the wrong part of
+/// the image; intersecting recognises that it selects nothing.
+///
+/// A rectangle that misses the image entirely yields the whole image rather
+/// than a zero-sized one, because a zero-sized capture fails further down in
+/// much less obvious ways than a too-large one.
+///
+/// The arithmetic is in `i64` so an off-screen origin plus a large width cannot
+/// wrap on the way to the comparison.
+// The narrowing casts below are proved by the two lines above them: `left` and
+// `top` are `.max(0)`, `right` and `bottom` are `.min()` against dimensions that
+// came from a `u32`, and the early return establishes left < right and
+// top < bottom. So every value cast is in `0..=u32::MAX` by construction.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[must_use]
+pub fn crop(img: &CapturedImage, rect: Rect) -> CapturedImage {
+    let (img_w, img_h) = (i64::from(img.width), i64::from(img.height));
+    let left = i64::from(rect.x).max(0);
+    let top = i64::from(rect.y).max(0);
+    let right = (i64::from(rect.x) + i64::from(rect.width)).min(img_w);
+    let bottom = (i64::from(rect.y) + i64::from(rect.height)).min(img_h);
+
+    if right <= left || bottom <= top {
+        return img.clone();
+    }
+
+    let (x, y) = (left as u32, top as u32);
+    let (width, height) = ((right - left) as u32, (bottom - top) as u32);
+    let row = width as usize * 4;
+    let mut bgra = Vec::with_capacity(row * height as usize);
+    for line in 0..height {
+        let start = ((y + line) as usize * img.width as usize + x as usize) * 4;
+        bgra.extend_from_slice(&img.bgra[start..start + row]);
+    }
+    CapturedImage {
+        width,
+        height,
+        bgra,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1357,5 +1402,76 @@ mod tests {
         assert!(w > 0.0, "an unmeasurable string still needs a width");
         assert!(text_advance("hello hello", 20.0) > w, "longer text is wider");
         assert!(text_advance("", 20.0).abs() < 1e-6, "an empty string has no width");
+    }
+
+    // ─────── crop ───────
+
+    /// Each pixel encodes its own coordinates in the blue and green channels,
+    /// so a crop landing on the wrong offset is visible rather than merely the
+    /// wrong size. Fixtures stay under 256 wide: past that the coordinate no
+    /// longer fits in a byte and the encoding stops being unique.
+    fn coord_image(w: u32, h: u32) -> CapturedImage {
+        let mut bgra = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                bgra.extend_from_slice(&[x as u8, y as u8, 0, 255]);
+            }
+        }
+        CapturedImage { width: w, height: h, bgra }
+    }
+
+    fn coord_at(img: &CapturedImage, x: u32, y: u32) -> (u8, u8) {
+        let i = ((y * img.width + x) * 4) as usize;
+        (img.bgra[i], img.bgra[i + 1])
+    }
+
+    #[test]
+    fn crop_takes_the_requested_window() {
+        let src = coord_image(64, 48);
+        let out = crop(&src, Rect { x: 10, y: 20, width: 8, height: 4 });
+        assert_eq!((out.width, out.height), (8, 4));
+        assert_eq!(out.bgra.len(), 8 * 4 * 4);
+        assert_eq!(coord_at(&out, 0, 0), (10, 20));
+        assert_eq!(coord_at(&out, 7, 3), (17, 23));
+    }
+
+    #[test]
+    fn crop_stops_at_the_edge_rather_than_reading_past_the_buffer() {
+        let src = coord_image(32, 32);
+        let out = crop(&src, Rect { x: 24, y: 24, width: 999, height: 999 });
+        assert_eq!((out.width, out.height), (8, 8));
+        assert_eq!(coord_at(&out, 0, 0), (24, 24));
+    }
+
+    #[test]
+    fn a_partially_offscreen_crop_keeps_only_the_visible_part() {
+        // The realistic edge case: a drag that started outside the monitor.
+        let src = coord_image(16, 16);
+        let out = crop(&src, Rect { x: -5, y: -5, width: 10, height: 10 });
+        assert_eq!((out.width, out.height), (5, 5));
+        assert_eq!(coord_at(&out, 0, 0), (0, 0));
+        assert_eq!(coord_at(&out, 4, 4), (4, 4));
+    }
+
+    #[test]
+    fn a_crop_that_selects_nothing_yields_the_whole_frame() {
+        let src = coord_image(16, 16);
+        for rect in [
+            Rect { x: 0, y: 0, width: 0, height: 0 },
+            Rect { x: 100, y: 0, width: 4, height: 4 },
+            Rect { x: 0, y: 100, width: 4, height: 4 },
+            Rect { x: -50, y: 0, width: 10, height: 10 },
+        ] {
+            assert_eq!((crop(&src, rect).width, crop(&src, rect).height), (16, 16), "{rect:?}");
+        }
+    }
+
+    #[test]
+    fn a_crop_past_the_edge_is_not_slid_back_inside() {
+        // Clamping the origin into range would return a 1px sliver of the
+        // right-hand edge instead of recognising that it selects nothing.
+        let src = coord_image(16, 16);
+        let out = crop(&src, Rect { x: 20, y: 0, width: 4, height: 4 });
+        assert_eq!((out.width, out.height), (16, 16));
     }
 }

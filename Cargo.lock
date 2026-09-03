@@ -1052,6 +1052,8 @@ dependencies = [
  "ashpd 0.13.13",
  "clipo-capture",
  "clipo-core",
+ "clipo-image",
+ "enumflags2",
  "gstreamer",
  "gstreamer-app",
  "gstreamer-video",

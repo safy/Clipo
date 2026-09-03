@@ -57,22 +57,35 @@ pub struct ScreenInfo {
 
 /// What the user asked to capture.
 ///
-/// The two `Interactive` variants are the point of this enum: they describe the
-/// user's intent, not a mechanism, so the platform picks whatever UI it can
-/// actually deliver. On Wayland a client cannot enumerate other windows at all,
-/// so `InteractiveWindow` is necessarily the compositor's own picker — and the
-/// app never has to know that.
+/// # Why region selection is not in here
+///
+/// The first draft had an `InteractiveRegion` variant, on the theory that
+/// "let the user drag a rectangle" is a platform concern. Building the Linux
+/// backend showed it is not. Both systems draw that selection UI *themselves* —
+/// today a layered GDI window on Windows, a fullscreen Slint window on Linux —
+/// so what differs is the rendering technology, not who owns the interaction.
+/// Putting it behind the seam would have meant two implementations of one
+/// feature with no shared logic, and a platform crate that depends on the UI
+/// toolkit.
+///
+/// Region selection is composed by the app instead: grab a frozen frame with
+/// [`GrabTarget::FullVirtual`], draw the overlay over it, then `clipo_image::crop`
+/// the result. One selection UI, one code path, and the platform stays out of it.
+///
+/// [`GrabTarget::InteractiveWindow`] stays because it is genuinely different:
+/// *who owns the picker* changes. Windows enumerates windows and draws its own
+/// list; Wayland forbids a client from seeing other windows at all, so the
+/// compositor shows its picker and hands back what the user chose.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GrabTarget {
-    /// Everything, across every monitor.
+    /// Everything the app is permitted to see, as one frame.
     FullVirtual,
     /// One monitor, whole.
     Screen(ScreenId),
-    /// A known rectangle in virtual-desktop coordinates — no UI.
+    /// A known rectangle — no UI. See the platform's docs for which coordinate
+    /// space it is measured in; they differ, and it matters.
     Region(Rect),
-    /// Let the user drag a rectangle, then return it.
-    InteractiveRegion,
-    /// Let the user pick a window, then return it.
+    /// Let the user pick a window, then capture it.
     InteractiveWindow,
 }
 

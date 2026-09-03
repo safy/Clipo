@@ -17,7 +17,7 @@
 //! must overwrite the stored one; reusing a spent token means the next capture
 //! prompts again. [`Screens::grab`] saves the new token on every success.
 
-use clipo_core::{CapturedImage, Rect};
+use clipo_core::CapturedImage;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 // `plane_stride` and friends live on VideoFrameExt, not on the struct.
@@ -52,6 +52,27 @@ pub struct Screens {
 #[derive(Debug, Clone, Copy)]
 struct StreamGeometry {
     logical_size: Option<(i32, i32)>,
+    source_type: Option<ashpd::desktop::screencast::SourceType>,
+}
+
+/// Which kind of source to ask the portal for. Monitor capture is silent
+/// after the first grant; window capture is a picker every time, by design.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Monitor,
+    Window,
+}
+
+impl Source {
+    fn types(self) -> enumflags2::BitFlags<ashpd::desktop::screencast::SourceType> {
+        use ashpd::desktop::screencast::SourceType;
+        match self {
+            // Virtual covers headless and remote-desktop outputs, which are
+            // still "a screen" as far as the user is concerned.
+            Self::Monitor => SourceType::Monitor | SourceType::Virtual,
+            Self::Window => SourceType::Window.into(),
+        }
+    }
 }
 
 impl Screens {
@@ -94,23 +115,18 @@ impl Screens {
     /// virtual-desktop rectangle belongs with the selection overlay, which is
     /// what produces the rectangle and knows which surface it was drawn on.
     pub fn grab(&self, target: GrabTarget) -> Result<CapturedImage, GrabError> {
-        let crop = match target {
-            // Wayland has no notion of "everything across every monitor" that a
-            // client can ask for, and which monitor a session covers is the
-            // user's choice, remembered in the restore token. Both mean "the
-            // monitor this app is permitted to see".
-            GrabTarget::FullVirtual | GrabTarget::Screen(_) => None,
-            GrabTarget::Region(r) => Some(r),
-            GrabTarget::InteractiveRegion => {
-                return Err(GrabError::Unsupported("interactive region"))
-            }
-            GrabTarget::InteractiveWindow => {
-                return Err(GrabError::Unsupported("interactive window"))
-            }
+        // Wayland has no notion of "everything across every monitor" that a
+        // client can ask for, and which monitor a session covers is the user's
+        // choice, remembered in the restore token. FullVirtual and Screen both
+        // mean "the monitor this app is permitted to see".
+        let (source, crop) = match target {
+            GrabTarget::FullVirtual | GrabTarget::Screen(_) => (Source::Monitor, None),
+            GrabTarget::Region(r) => (Source::Monitor, Some(r)),
+            GrabTarget::InteractiveWindow => (Source::Window, None),
         };
 
         let runtime = self.runtime()?;
-        let opened = runtime.block_on(self.open_session())?;
+        let opened = runtime.block_on(self.open_session(source))?;
 
         // Read outside the async context: after open_pipe_wire_remote there is
         // no D-Bus traffic until close, so blocking the reactor here costs
@@ -132,25 +148,37 @@ impl Screens {
             width = frame.width,
             height = frame.height,
             logical = ?opened.geometry.logical_size,
+            source = ?opened.geometry.source_type,
             "captured frame"
         );
 
         Ok(match crop {
-            Some(r) => crop_frame(&frame, r),
+            Some(r) => clipo_image::crop(&frame, r),
             None => frame,
         })
     }
 
     /// Run the portal exchange and hand back a live PipeWire fd plus the
     /// session, which the caller must close.
-    async fn open_session(&self) -> Result<OpenStream, GrabError> {
+    async fn open_session(&self, source: Source) -> Result<OpenStream, GrabError> {
         use ashpd::desktop::screencast::{
-            CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions, SourceType,
+            CursorMode, OpenPipeWireRemoteOptions, Screencast, SelectSourcesOptions,
             StartCastOptions,
         };
         use ashpd::desktop::{CreateSessionOptions, PersistMode};
 
-        let stored = self.tokens.load();
+        // Only monitor capture restores. A window grab is a picker by
+        // definition — the user is choosing which window *this time* — so
+        // sending a token would silently re-capture the previous choice, and
+        // persisting one would train the portal to stop asking.
+        let stored = match source {
+            Source::Monitor => self.tokens.load(),
+            Source::Window => None,
+        };
+        let persist = match source {
+            Source::Monitor => PersistMode::ExplicitlyRevoked,
+            Source::Window => PersistMode::DoNot,
+        };
 
         let work = async {
             let proxy = Screencast::new().await.map_err(portal_err)?;
@@ -163,12 +191,12 @@ impl Screens {
                 // Embedded: the compositor draws the pointer into the frame.
                 // The Windows side spends 334 lines of GDI doing this by hand.
                 .set_cursor_mode(CursorMode::Embedded)
-                .set_sources(SourceType::Monitor | SourceType::Virtual)
+                .set_sources(source.types())
                 .set_multiple(false)
-                // ExplicitlyRevoked is what makes the grant outlive the
+                // ExplicitlyRevoked is what makes a monitor grant outlive the
                 // process. PersistMode::Application would re-prompt on every
                 // launch, which for a tray app means every reboot.
-                .set_persist_mode(PersistMode::ExplicitlyRevoked)
+                .set_persist_mode(persist)
                 .set_restore_token(stored.as_deref());
             proxy
                 .select_sources(&session, options)
@@ -184,13 +212,16 @@ impl Screens {
                 .map_err(portal_err)?;
 
             // Single-use: this replaces whatever we sent, and skipping the
-            // save is what makes the *next* run prompt.
-            if let Some(token) = response.restore_token() {
-                self.tokens.save(token);
-            } else {
-                tracing::warn!(
-                    "portal returned no restore token; the next capture will prompt again"
-                );
+            // save is what makes the *next* run prompt. Window grabs never
+            // persist, so there is nothing to store for them.
+            if source == Source::Monitor {
+                if let Some(token) = response.restore_token() {
+                    self.tokens.save(token);
+                } else {
+                    tracing::warn!(
+                        "portal returned no restore token; the next capture will prompt again"
+                    );
+                }
             }
 
             let stream = response
@@ -200,7 +231,14 @@ impl Screens {
             let node_id = stream.pipe_wire_node_id();
             let geometry = StreamGeometry {
                 logical_size: stream.size(),
+                source_type: stream.source_type(),
             };
+            // Worth checking rather than assuming: a portal backend is free to
+            // hand back a monitor when only windows were asked for, and the
+            // frame alone cannot tell you (a maximised window is monitor-sized).
+            if let Some(got) = stream.source_type() {
+                tracing::debug!(?source, ?got, "portal source type");
+            }
 
             let fd = proxy
                 .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
@@ -338,147 +376,28 @@ fn sample_to_image(sample: &gst::Sample) -> Result<CapturedImage, GrabError> {
     })
 }
 
-/// Crop `img` to its intersection with `rect`.
-///
-/// Intersection, not clamping — the difference shows up at the edges and the
-/// clamping version is wrong there. Clamping a rectangle that starts past the
-/// right edge slides it back inside and returns a sliver of the wrong part of
-/// the image; intersecting recognises that it selects nothing.
-///
-/// A rectangle that misses the image entirely yields the whole image rather
-/// than a zero-sized one, because a zero-sized capture fails further down in
-/// much less obvious ways than a too-large one.
-///
-/// The arithmetic is in `i64` so an off-screen origin plus a large width cannot
-/// wrap on the way to the comparison.
-// The narrowing casts below are proved by the two lines above them: `left` and
-// `top` are `.max(0)`, `right` and `bottom` are `.min()` against dimensions that
-// came from a `u32`, and the early return establishes left < right and
-// top < bottom. So every value cast is in `0..=u32::MAX` by construction.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn crop_frame(img: &CapturedImage, rect: Rect) -> CapturedImage {
-    let (img_w, img_h) = (i64::from(img.width), i64::from(img.height));
-    let left = i64::from(rect.x).max(0);
-    let top = i64::from(rect.y).max(0);
-    let right = (i64::from(rect.x) + i64::from(rect.width)).min(img_w);
-    let bottom = (i64::from(rect.y) + i64::from(rect.height)).min(img_h);
-
-    if right <= left || bottom <= top {
-        return img.clone();
-    }
-
-    let (x, y) = (left as u32, top as u32);
-    let (width, height) = ((right - left) as u32, (bottom - top) as u32);
-    let row = width as usize * 4;
-    let mut bgra = Vec::with_capacity(row * height as usize);
-    for line in 0..height {
-        let start = ((y + line) as usize * img.width as usize + x as usize) * 4;
-        bgra.extend_from_slice(&img.bgra[start..start + row]);
-    }
-    CapturedImage {
-        width,
-        height,
-        bgra,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ashpd::desktop::screencast::SourceType;
 
-    // Test images stay well under 256px on purpose — see below.
-    #[allow(clippy::cast_possible_truncation)]
-    fn image(w: u32, h: u32) -> CapturedImage {
-        // Each pixel encodes its own coordinates in the blue and green
-        // channels, so a crop landing on the wrong offset is visible rather
-        // than merely the wrong size. That is also why the fixtures stay under
-        // 256 wide: past that the coordinate no longer fits in a byte and the
-        // encoding stops being unique.
-        let mut bgra = Vec::with_capacity((w * h * 4) as usize);
-        for y in 0..h {
-            for x in 0..w {
-                bgra.extend_from_slice(&[x as u8, y as u8, 0, 255]);
-            }
-        }
-        CapturedImage {
-            width: w,
-            height: h,
-            bgra,
-        }
-    }
-
-    fn pixel(img: &CapturedImage, x: u32, y: u32) -> (u8, u8) {
-        let i = ((y * img.width + x) * 4) as usize;
-        (img.bgra[i], img.bgra[i + 1])
+    #[test]
+    fn a_monitor_grab_also_accepts_virtual_outputs() {
+        // Headless and remote-desktop outputs are still "a screen" to the user,
+        // and a session that excluded them would fail on machines that have no
+        // physical monitor attached.
+        let types = Source::Monitor.types();
+        assert!(types.contains(SourceType::Monitor));
+        assert!(types.contains(SourceType::Virtual));
+        assert!(!types.contains(SourceType::Window));
     }
 
     #[test]
-    fn crop_takes_the_requested_window() {
-        let src = image(64, 48);
-        let out = crop_frame(&src, Rect { x: 10, y: 20, width: 8, height: 4 });
-        assert_eq!((out.width, out.height), (8, 4));
-        assert_eq!(out.bgra.len(), 8 * 4 * 4);
-        // Top-left of the crop is the source pixel at (10, 20).
-        assert_eq!(pixel(&out, 0, 0), (10, 20));
-        assert_eq!(pixel(&out, 7, 3), (17, 23));
-    }
-
-    #[test]
-    fn crop_stops_at_the_edge_rather_than_reading_past_the_buffer() {
-        let src = image(32, 32);
-        let out = crop_frame(&src, Rect { x: 24, y: 24, width: 999, height: 999 });
-        assert_eq!((out.width, out.height), (8, 8));
-        assert_eq!(pixel(&out, 0, 0), (24, 24));
-    }
-
-    #[test]
-    fn a_partially_offscreen_rect_keeps_only_the_visible_part() {
-        // The realistic edge case: a drag that started outside the monitor.
-        let src = image(16, 16);
-        let out = crop_frame(&src, Rect { x: -5, y: -5, width: 10, height: 10 });
-        assert_eq!((out.width, out.height), (5, 5));
-        assert_eq!(pixel(&out, 0, 0), (0, 0));
-        assert_eq!(pixel(&out, 4, 4), (4, 4));
-    }
-
-    #[test]
-    fn a_rect_that_selects_nothing_yields_the_whole_frame() {
-        // Zero-sized captures fail further down in much less obvious ways, so
-        // the degenerate cases degrade to "everything" rather than to nothing.
-        let src = image(16, 16);
-        for rect in [
-            Rect { x: 0, y: 0, width: 0, height: 0 },      // empty
-            Rect { x: 100, y: 0, width: 4, height: 4 },    // entirely right of it
-            Rect { x: 0, y: 100, width: 4, height: 4 },    // entirely below it
-            Rect { x: -50, y: 0, width: 10, height: 10 },  // entirely left of it
-        ] {
-            let out = crop_frame(&src, rect);
-            assert_eq!((out.width, out.height), (16, 16), "{rect:?}");
-        }
-    }
-
-    #[test]
-    fn a_rect_past_the_edge_is_not_slid_back_inside() {
-        // The bug this guards: clamping the origin into range would return a
-        // 1px sliver of the right-hand edge instead of recognising that the
-        // rectangle selects nothing at all.
-        let src = image(16, 16);
-        let out = crop_frame(&src, Rect { x: 20, y: 0, width: 4, height: 4 });
-        assert_ne!((out.width, out.height), (1, 4));
-        assert_eq!((out.width, out.height), (16, 16));
-    }
-
-    #[test]
-    fn interactive_targets_report_unsupported_rather_than_failing_obscurely() {
-        let screens = Screens::new(Box::new(crate::NoTokenStore));
-        // These reach no portal at all, so the test needs no desktop session.
-        assert!(matches!(
-            screens.grab(GrabTarget::InteractiveRegion),
-            Err(GrabError::Unsupported("interactive region"))
-        ));
-        assert!(matches!(
-            screens.grab(GrabTarget::InteractiveWindow),
-            Err(GrabError::Unsupported("interactive window"))
-        ));
+    fn a_window_grab_asks_for_windows_only() {
+        // Offering Monitor here would let the compositor's picker return a
+        // whole screen when the user asked for a window.
+        let types = Source::Window.types();
+        assert!(types.contains(SourceType::Window));
+        assert!(!types.contains(SourceType::Monitor));
     }
 }

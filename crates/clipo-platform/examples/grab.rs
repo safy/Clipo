@@ -73,11 +73,25 @@ fn main() {
         Err(e) => println!("Region       FALHOU: {e}"),
     }
 
-    // These have no implementation yet and must say so rather than fail oddly.
-    for target in [GrabTarget::InteractiveRegion, GrabTarget::InteractiveWindow] {
-        match screens.grab(target) {
-            Ok(_) => println!("{target:?}: inesperadamente funcionou"),
-            Err(e) => println!("{target:?} -> {e}"),
+    // Window picking goes through the compositor's own picker, so it prompts
+    // every time by design. Off by default: it needs a second click, and the
+    // point of this example is the silent path.
+    if std::env::var_os("GRAB_WINDOW").is_some() {
+        println!("\nEscolha uma janela no seletor do compositor...");
+        let t = Instant::now();
+        match screens.grab(GrabTarget::InteractiveWindow) {
+            Ok(img) => {
+                println!(
+                    "InteractiveWindow {:>7.1} ms  {}x{}  {} valores distintos",
+                    t.elapsed().as_secs_f64() * 1000.0,
+                    img.width,
+                    img.height,
+                    variety(&img.bgra)
+                );
+            }
+            Err(e) => println!("InteractiveWindow FALHOU: {e}"),
         }
+    } else {
+        println!("\n(defina GRAB_WINDOW=1 para exercitar o seletor de janelas)");
     }
 }
