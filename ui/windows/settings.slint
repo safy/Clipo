@@ -682,16 +682,19 @@ export component SettingsWindow inherits Window {
                         rt := TouchArea { mouse-cursor: pointer; clicked => { root.confirm-kind = 1; } }
                     }
                 }
+                // Row order and the sc-status indices follow HK_IDS in
+                // hotkeys.rs; the Rust side matches on the id rather than the
+                // position, so this list is the one place the order lives.
                 Card {
-                    ShortcutRow { label: @tr("Capture region"); combo: root.sc-region; status: root.sc-status[0]; recording: root.recording == 0; clicked => { root.recording = 0; } fix => { root.release-print-screen(); } }
+                    ShortcutRow { label: @tr("All-in-one menu"); combo: root.sc-menu; status: root.sc-status[0]; recording: root.recording == 0; clicked => { root.recording = 0; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Capture fullscreen"); combo: root.sc-fullscreen; status: root.sc-status[1]; recording: root.recording == 1; clicked => { root.recording = 1; } fix => { root.release-print-screen(); } }
+                    ShortcutRow { label: @tr("Capture region"); combo: root.sc-region; status: root.sc-status[1]; recording: root.recording == 1; clicked => { root.recording = 1; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Capture window"); combo: root.sc-window; status: root.sc-status[2]; recording: root.recording == 2; clicked => { root.recording = 2; } fix => { root.release-print-screen(); } }
+                    ShortcutRow { label: @tr("Capture fullscreen"); combo: root.sc-fullscreen; status: root.sc-status[2]; recording: root.recording == 2; clicked => { root.recording = 2; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Record screen"); combo: root.sc-record; status: root.sc-status[3]; recording: root.recording == 3; clicked => { root.recording = 3; } fix => { root.release-print-screen(); } }
+                    ShortcutRow { label: @tr("Capture window"); combo: root.sc-window; status: root.sc-status[3]; recording: root.recording == 3; clicked => { root.recording = 3; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("All-in-one menu"); combo: root.sc-menu; status: root.sc-status[4]; recording: root.recording == 4; clicked => { root.recording = 4; } fix => { root.release-print-screen(); } }
+                    ShortcutRow { label: @tr("Record screen"); combo: root.sc-record; status: root.sc-status[4]; recording: root.recording == 4; clicked => { root.recording = 4; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
                     ShortcutRow { label: @tr("Extract text (OCR)"); combo: root.sc-ocr; status: root.sc-status[5]; recording: root.recording == 5; clicked => { root.recording = 5; } fix => { root.release-print-screen(); } }
                 }

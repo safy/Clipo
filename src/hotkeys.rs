@@ -1,15 +1,35 @@
 //! Global hotkeys: parse combos, (de)register with the OS, and the
 //! Shortcuts-tab conflict model. Self-contained (fully-qualified paths).
 
-pub const HK_IDS: [&str; 6] = ["region", "fullscreen", "window", "record", "menu", "ocr"];
+/// Action ids, in the order the Shortcuts tab lists them, with the combo each
+/// one gets until the user says otherwise. The two arrays are read together and
+/// must stay aligned; [`hk_default`] is how everything else asks, so that
+/// reordering this pair is the whole change rather than the first of seven.
+///
+/// The all-in-one menu leads because it is the way in to every other mode, and
+/// it takes Print Screen for the same reason: the bare key should land on the
+/// thing that offers all of them. Region and fullscreen keep the same key one
+/// modifier away, so the three screenshot actions stay one family.
+pub const HK_IDS: [&str; 6] = ["menu", "region", "fullscreen", "window", "record", "ocr"];
 pub const HK_DEFAULTS: [&str; 6] = [
     "PrintScreen",
+    "Ctrl+PrintScreen",
     "Shift+PrintScreen",
     "Ctrl+Shift+W",
     "Ctrl+Shift+R",
-    "Ctrl+Shift+K",
     "Ctrl+Shift+T",
 ];
+
+/// The default combo for an action id.
+///
+/// Callers that know which action they mean use this instead of indexing
+/// [`HK_DEFAULTS`], which keeps them out of the row order entirely. Unknown ids
+/// are unreachable from this crate — every caller passes a literal from
+/// [`HK_IDS`] — and answer with no combo rather than a wrong one.
+#[must_use]
+pub fn hk_default(id: &str) -> &'static str {
+    HK_IDS.iter().position(|&a| a == id).map_or("", |i| HK_DEFAULTS[i])
+}
 
 /// Map a single combo token (a letter, digit, F-key or PrintScreen) to a `Code`.
 pub fn key_to_code(k: &str) -> Option<global_hotkey::hotkey::Code> {

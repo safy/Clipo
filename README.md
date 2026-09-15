@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/51b3c41c-c88d-4259-baa1-4ef6fffd289d
 - **Automatic updates** — checks GitHub for a newer release and installs it after **verifying its minisign signature** (Settings → About)
 
 ### Quality of life
-- **All-in-one menu** (`Ctrl+Shift+K`) — a grid of every capture mode
+- **All-in-one menu** (`PrintScreen`) — one bar at the top of the screen with every capture mode
 - Single-instance (no stacked tray copies), **"Open with Clipo"** file association, launch-at-startup, **12 languages**, and a light / dark / system theme
 - Single process → low idle RAM; rounded, themed, borderless windows
 
@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/51b3c41c-c88d-4259-baa1-4ef6fffd289d
 
 <table>
   <tr>
-    <td colspan="2"><img src="docs/screenshots/menu.png" width="100%" alt="All-in-one menu"><br><sub><b>All-in-one menu (Ctrl + Shift + K)</b></sub></td>
+    <td colspan="2"><img src="docs/screenshots/menu.png" width="100%" alt="All-in-one menu"><br><sub><b>All-in-one menu (PrintScreen)</b></sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/editor.jpg" width="100%" alt="Annotation editor"><br><sub><b>Annotation editor</b></sub></td>
@@ -93,12 +93,12 @@ Global hotkeys (rebindable in **Settings → Shortcuts**):
 
 | Action | Default |
 |---|---|
-| Capture region | `PrintScreen` |
+| All-in-one menu | `PrintScreen` |
+| Capture region | `Ctrl + PrintScreen` |
 | Capture full screen | `Shift + PrintScreen` |
 | Capture window | `Ctrl + Shift + W` |
 | Record screen | `Ctrl + Shift + R` |
 | Extract text (OCR) | `Ctrl + Shift + T` |
-| All-in-one menu | `Ctrl + Shift + K` |
 
 While recording (fixed):
 

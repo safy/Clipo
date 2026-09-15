@@ -47,7 +47,7 @@ use ocr::run_ocr_for;
 use recording::{begin_recording, export_gif, gif_available};
 use editor::{EditorState, open_editor, map_shot, Shape, editor_rerender, hit_handle, hit_test, update_sel_props, resize_shape, BG_NONE, crop_base, resize_to, apply_solid, parse_hex, rgb_to_hsv, compose, make_checker};
 use history::{rebuild_history, forget_capture, populate_history};
-use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, shortcut_status, combo_display};
+use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, hk_default, shortcut_status, combo_display};
 use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, release_print_screen, set_autostart, tray_action, tray_action_index, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
 use win::{
     disable_dwm_transitions, hwnd_of, maximize_work_area, raise_to_front,
@@ -1462,12 +1462,14 @@ fn main() -> Result<(), slint::PlatformError> {
             let main_idx = hk_state_timer.borrow().by_id.get(&ev.id).copied();
             let rec_code = hk_state_timer.borrow().rec_by_id.get(&ev.id).copied();
             if let (Some(i), Some(m)) = (main_idx, mw.upgrade()) {
-                match i {
-                    0 => m.invoke_capture_region(),
-                    1 => m.invoke_capture_fullscreen(),
-                    2 => m.invoke_capture_window(),
-                    3 => m.invoke_capture_record(),
-                    4 => show_top_center(&m, MENU_W, MENU_H),
+                // By id, not by position: the Shortcuts tab's row order is a
+                // presentation choice and has moved once already.
+                match HK_IDS[i] {
+                    "region" => m.invoke_capture_region(),
+                    "fullscreen" => m.invoke_capture_fullscreen(),
+                    "window" => m.invoke_capture_window(),
+                    "record" => m.invoke_capture_record(),
+                    "menu" => show_top_center(&m, MENU_W, MENU_H),
                     _ => ocr_region(),
                 }
             } else if let (Some(code), Some(b)) = (rec_code, bw_hk.upgrade()) {
@@ -1505,19 +1507,15 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             let Some(t) = tw.upgrade() else { continue };
             let s = load_settings();
-            let combo = |i: usize| {
-                combo_display(
-                    s.shortcuts
-                        .get(HK_IDS[i])
-                        .map_or(HK_DEFAULTS[i], String::as_str),
-                )
+            let combo = |id: &str| {
+                combo_display(s.shortcuts.get(id).map_or_else(|| hk_default(id), String::as_str))
             };
-            t.set_sc_region(combo(0));
-            t.set_sc_fullscreen(combo(1));
-            t.set_sc_window(combo(2));
-            t.set_sc_record(combo(3));
-            t.set_sc_menu(combo(4));
-            t.set_sc_ocr(combo(5));
+            t.set_sc_region(combo("region"));
+            t.set_sc_fullscreen(combo("fullscreen"));
+            t.set_sc_window(combo("window"));
+            t.set_sc_record(combo("record"));
+            t.set_sc_menu(combo("menu"));
+            t.set_sc_ocr(combo("ocr"));
             // Swap to the recording controls while a capture is running; mirror
             // the bar's live audio/mic state so the mute rows read correctly.
             let recording = recorder_tray.borrow().is_some();
@@ -2954,12 +2952,12 @@ fn wire_settings(
                 .cloned()
                 .unwrap_or_else(|| HK_DEFAULTS[i].to_string());
             let d = combo_display(&combo);
-            match i {
-                0 => settings_w.set_sc_region(d),
-                1 => settings_w.set_sc_fullscreen(d),
-                2 => settings_w.set_sc_window(d),
-                3 => settings_w.set_sc_record(d),
-                4 => settings_w.set_sc_menu(d),
+            match HK_IDS[i] {
+                "region" => settings_w.set_sc_region(d),
+                "fullscreen" => settings_w.set_sc_fullscreen(d),
+                "window" => settings_w.set_sc_window(d),
+                "record" => settings_w.set_sc_record(d),
+                "menu" => settings_w.set_sc_menu(d),
                 _ => settings_w.set_sc_ocr(d),
             }
         }
@@ -2999,12 +2997,12 @@ fn wire_settings(
             s.shortcuts.insert(HK_IDS[idx].to_string(), combo.clone());
             save_settings(&s);
             let d = combo_display(&combo);
-            match idx {
-                0 => sw.set_sc_region(d),
-                1 => sw.set_sc_fullscreen(d),
-                2 => sw.set_sc_window(d),
-                3 => sw.set_sc_record(d),
-                4 => sw.set_sc_menu(d),
+            match HK_IDS[idx] {
+                "region" => sw.set_sc_region(d),
+                "fullscreen" => sw.set_sc_fullscreen(d),
+                "window" => sw.set_sc_window(d),
+                "record" => sw.set_sc_record(d),
+                "menu" => sw.set_sc_menu(d),
                 _ => sw.set_sc_ocr(d),
             }
             sw.set_sc_status(shortcut_status(&st.borrow()));
@@ -3039,12 +3037,12 @@ fn wire_settings(
             let mut s = load_settings();
             s.shortcuts.clear();
             save_settings(&s);
-            sw.set_sc_region(combo_display(HK_DEFAULTS[0]));
-            sw.set_sc_fullscreen(combo_display(HK_DEFAULTS[1]));
-            sw.set_sc_window(combo_display(HK_DEFAULTS[2]));
-            sw.set_sc_record(combo_display(HK_DEFAULTS[3]));
-            sw.set_sc_menu(combo_display(HK_DEFAULTS[4]));
-            sw.set_sc_ocr(combo_display(HK_DEFAULTS[5]));
+            sw.set_sc_region(combo_display(hk_default("region")));
+            sw.set_sc_fullscreen(combo_display(hk_default("fullscreen")));
+            sw.set_sc_window(combo_display(hk_default("window")));
+            sw.set_sc_record(combo_display(hk_default("record")));
+            sw.set_sc_menu(combo_display(hk_default("menu")));
+            sw.set_sc_ocr(combo_display(hk_default("ocr")));
             sw.set_sc_status(shortcut_status(&st.borrow()));
         }
     });
@@ -3148,12 +3146,12 @@ fn wire_settings(
                     state.bind(i, combo);
                 }
             }
-            sw.set_sc_region(combo_display(HK_DEFAULTS[0]));
-            sw.set_sc_fullscreen(combo_display(HK_DEFAULTS[1]));
-            sw.set_sc_window(combo_display(HK_DEFAULTS[2]));
-            sw.set_sc_record(combo_display(HK_DEFAULTS[3]));
-            sw.set_sc_menu(combo_display(HK_DEFAULTS[4]));
-            sw.set_sc_ocr(combo_display(HK_DEFAULTS[5]));
+            sw.set_sc_region(combo_display(hk_default("region")));
+            sw.set_sc_fullscreen(combo_display(hk_default("fullscreen")));
+            sw.set_sc_window(combo_display(hk_default("window")));
+            sw.set_sc_record(combo_display(hk_default("record")));
+            sw.set_sc_menu(combo_display(hk_default("menu")));
+            sw.set_sc_ocr(combo_display(hk_default("ocr")));
             sw.set_sc_status(shortcut_status(&st.borrow()));
             sw.set_recording(-1);
         }
@@ -3203,6 +3201,32 @@ mod tests {
         assert_eq!(back.tray_left_click, "menu");
         assert_eq!(back.language, "pt");
         assert_eq!(back.fps(), 60);
+    }
+
+    #[test]
+    fn every_default_shortcut_parses_and_no_two_share_a_combo() {
+        // Two rows wanting one combo is a real state the app handles — the
+        // second never registers and both go red — but shipping it as the
+        // default would be shipping a broken key. A typo here is otherwise
+        // invisible until someone opens the Shortcuts tab.
+        assert_eq!(HK_IDS.len(), HK_DEFAULTS.len());
+        let mut ids: Vec<u32> = Vec::new();
+        for (action, combo) in HK_IDS.iter().zip(HK_DEFAULTS) {
+            let hk = hotkeys::parse_combo(combo)
+                .unwrap_or_else(|| panic!("default for {action} does not parse: {combo}"));
+            assert!(!ids.contains(&hk.id()), "{action} reuses a default combo: {combo}");
+            ids.push(hk.id());
+        }
+        // Asking by name has to agree with the array it reads.
+        for (i, action) in HK_IDS.iter().enumerate() {
+            assert_eq!(hk_default(action), HK_DEFAULTS[i], "{action}");
+        }
+        assert_eq!(hk_default("nonexistent"), "");
+        // The all-in-one menu leads and holds the bare key; the Shortcuts rows
+        // in settings.slint are ordered off this, so a swap here needs one
+        // there too.
+        assert_eq!(HK_IDS[0], "menu");
+        assert_eq!(hk_default("menu"), "PrintScreen");
     }
 
     #[test]
