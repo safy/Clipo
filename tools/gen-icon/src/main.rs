@@ -7,12 +7,12 @@ use resvg::usvg::{Options, Tree};
 
 // 256 down to 16 — the sizes Windows asks for across DPIs and surfaces.
 const SIZES: [u32; 10] = [256, 128, 96, 64, 48, 40, 32, 24, 20, 16];
-const SVG: &str = r"D:\Imagens\Clipo\camera-svgrepo-com-indigo.svg";
+const SVG: &str = "../../assets/brand.svg";
 
 fn main() {
     let svg = std::fs::read(SVG).expect("read svg");
     let tree = Tree::from_data(&svg, &Options::default()).expect("parse svg");
-    let unit = tree.size().width(); // square; viewBox is 32×32 scaled to 256
+    let unit = tree.size().width(); // square; the brand SVG's viewBox is 256×256
 
     let mut dir = ico::IconDir::new(ico::ResourceType::Icon);
     for &s in &SIZES {

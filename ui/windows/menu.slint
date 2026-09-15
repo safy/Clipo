@@ -1,17 +1,13 @@
 import { Theme, Icons } from "../theme.slint";
-import { ModeButton, IconButton } from "../components.slint";
+import { ModeButton } from "../components.slint";
 
-// The bar's chrome: a rounded, bordered, shadowed strip that sizes to what is
-// put inside it.
-//
-// Two of them rather than one long bar with a divider down the middle. The
-// modes are what you came for; History and Settings are the app's own windows
-// and are already in the tray menu. Separate pills say that they are different
-// kinds of thing, which a divider inside one pill only hints at.
+// The card's chrome: rounded, bordered, shadowed, sized to what is put inside
+// it — so a language with longer words widens the card instead of clipping.
 //
 // Not WindowShell: that fills its window edge to edge by design, which is right
-// for a panel and wrong for something meant to float at its content's width.
-component Pill inherits Rectangle {
+// for a panel and wrong for something meant to float at its content's width
+// with dismissable space around it.
+component Card inherits Rectangle {
     background: Theme.surface-0;
     border-radius: Theme.radius-xl;
     border-width: 1px;
@@ -22,31 +18,28 @@ component Pill inherits Rectangle {
     @children
 }
 
-// Groups the stills apart from the other two destinations, the way the modes
-// themselves divide: three ways to take a picture, then text and video.
-component Divider inherits Rectangle {
-    width: 1px;
-    background: Theme.border-subtle;
-}
-
-// The all-in-one menu: one strip near the top of the screen.
+// The all-in-one menu: one card in the middle of the screen, eight equal cells
+// in two rows — three ways to take a picture and one to read it, then two ways
+// to record and the app's own two windows.
 //
-// It used to be a 730x350 card of eight equal tiles in the middle of the
-// display — which is where whatever you were about to capture also was. The
-// position is the cure; the single row is what makes that position usable.
+// Centred because the menu is modal: it opens on a shortcut and closes on Esc
+// or a click past it, so it belongs where the eye already is rather than at a
+// screen edge the pointer has to travel to. The one thing the centre costs is
+// covering what you are about to capture, which is what keeps the card to two
+// rows and two lines of type.
 export component MenuWindow inherits Window {
     no-frame: true;
     title: "Clipo";
-    // Transparent window + rounded pills → real rounded corners, and the slack
-    // either side of the pills (translations make them wider) stays invisible.
+    // Transparent window + rounded card → real rounded corners, and the slack
+    // around the card (translations make it wider) stays invisible.
     background: transparent;
     default-font-size: Theme.text-body;
     // Must match MENU_W / MENU_H in main.rs, which is what sizes the OS window.
-    // When they disagree the scene is laid out at one width inside a window of
-    // another, and the bar centres itself in the smaller of the two — visibly
-    // off to one side, with nothing failing to say so.
-    width: 1100px;
-    height: 100px;
+    // When they disagree the scene is laid out at one size inside a window of
+    // another, and the card centres itself in the smaller of the two — visibly
+    // off-centre, with nothing failing to say so.
+    width: 1000px;
+    height: 420px;
     callback dismiss();
     callback capture-fullscreen();
     callback capture-region();
@@ -57,11 +50,11 @@ export component MenuWindow inherits Window {
     callback capture-record-region();
     callback open-history();
     callback open-settings();
-    // Every mode button gets the width of the widest of them, so the row reads
-    // as one set rather than six differently-sized things. Recomputed when the
+    // Every cell gets the width of the widest of them, so the grid reads as one
+    // set rather than eight differently-sized things. Recomputed when the
     // language changes, which is the whole reason it is not a constant.
-    property <length> cell: max(area.natural, max(full.natural, max(wind.natural,
-        max(text.natural, max(recs.natural, reca.natural)))));
+    property <length> cell: max(max(max(area.natural, full.natural), max(wind.natural, text.natural)),
+        max(max(recs.natural, reca.natural), max(hist.natural, sets.natural)));
     forward-focus: fs;
 
     fs := FocusScope {
@@ -71,62 +64,55 @@ export component MenuWindow inherits Window {
         }
     }
 
-    // The window is wider than the pills so a longer language has room to grow
-    // into, and the difference is transparent. Rather than leave that a strip
+    // The window is larger than the card so a longer language has room to grow
+    // into, and the difference is transparent. Rather than leave that a margin
     // that swallows clicks and does nothing, it dismisses — which is what a
-    // floating bar is expected to do when you click past it, and what this one
-    // had no way of doing: Esc and the X were the only exits. Declared first so
-    // the pills and their own touch areas sit above it.
+    // modal is expected to do when you click past it. Declared first so the
+    // card and its own touch areas sit above it.
     TouchArea { clicked => { root.dismiss(); } }
 
     VerticalLayout {
         alignment: center;
         HorizontalLayout {
             alignment: center;
-            spacing: 10px;
-            Pill {
-                HorizontalLayout {
-                    padding: 6px;
-                    spacing: 2px;
-                    area := ModeButton { label: @tr("Capture area"); icon: Icons.crop; cell: root.cell; clicked => { root.capture-region(); } }
-                    full := ModeButton { label: @tr("Full screen"); icon: Icons.monitor; cell: root.cell; clicked => { root.capture-fullscreen(); } }
-                    wind := ModeButton { label: @tr("Window"); icon: Icons.app-window; cell: root.cell; clicked => { root.capture-window(); } }
-                    VerticalLayout { padding-left: 5px; padding-right: 5px; padding-top: 12px; padding-bottom: 12px; Divider { } }
-                    text := ModeButton { label: @tr("Extract text"); icon: Icons.scan-text; cell: root.cell; clicked => { root.capture-ocr(); } }
-                    recs := ModeButton { label: @tr("Record screen"); icon: Icons.video; cell: root.cell; clicked => { root.capture-record(); } }
-                    reca := ModeButton { label: @tr("Record area"); icon: Icons.focus; cell: root.cell; clicked => { root.capture-record-region(); } }
-                }
-            }
-            Pill {
-                HorizontalLayout {
-                    padding: 10px;
-                    spacing: 2px;
+            Card {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    // Above the grid, not below it: both lines are read once,
+                    // before the eye drops into the cells, and a line under them
+                    // is read after the choice it was meant to inform. The
+                    // second is the only exit the card shows — clicking past it
+                    // does the same, but nothing on screen says so.
                     VerticalLayout {
-                        alignment: center;
-                        IconButton {
-                            icon: Icons.photo;
-                            a11y-label: @tr("History");
-                            clicked => { root.open-history(); }
+                        spacing: 4px;
+                        Text {
+                            text: @tr("What to capture?");
+                            color: Theme.fg;
+                            font-size: Theme.text-heading;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: @tr("Press Esc to dismiss");
+                            color: Theme.fg-subtle;
+                            font-size: Theme.text-small;
+                            horizontal-alignment: center;
                         }
                     }
-                    VerticalLayout {
-                        alignment: center;
-                        IconButton {
-                            icon: Icons.settings;
-                            a11y-label: @tr("Settings");
-                            clicked => { root.open-settings(); }
+                    GridLayout {
+                        spacing: 10px;
+                        Row {
+                            area := ModeButton { label: @tr("Capture area"); icon: Icons.crop; cell: root.cell; clicked => { root.capture-region(); } }
+                            full := ModeButton { label: @tr("Full screen"); icon: Icons.monitor; cell: root.cell; clicked => { root.capture-fullscreen(); } }
+                            wind := ModeButton { label: @tr("Window"); icon: Icons.app-window; cell: root.cell; clicked => { root.capture-window(); } }
+                            text := ModeButton { label: @tr("Extract text"); icon: Icons.scan-text; cell: root.cell; clicked => { root.capture-ocr(); } }
                         }
-                    }
-                    VerticalLayout { padding-left: 5px; padding-right: 5px; padding-top: 4px; padding-bottom: 4px; Divider { } }
-                    // Esc does this too, but the bar dismisses on nothing else —
-                    // there is no click-outside — so the way out has to be visible.
-                    VerticalLayout {
-                        alignment: center;
-                        IconButton {
-                            icon: Icons.close;
-                            a11y-label: @tr("Close");
-                            danger: true;
-                            clicked => { root.dismiss(); }
+                        Row {
+                            recs := ModeButton { label: @tr("Record screen"); icon: Icons.video; cell: root.cell; clicked => { root.capture-record(); } }
+                            reca := ModeButton { label: @tr("Record area"); icon: Icons.focus; cell: root.cell; clicked => { root.capture-record-region(); } }
+                            hist := ModeButton { label: @tr("History"); icon: Icons.photo; cell: root.cell; clicked => { root.open-history(); } }
+                            sets := ModeButton { label: @tr("Settings"); icon: Icons.settings; cell: root.cell; clicked => { root.open-settings(); } }
                         }
                     }
                 }

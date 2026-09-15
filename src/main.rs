@@ -50,9 +50,9 @@ use history::{rebuild_history, forget_capture, populate_history};
 use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, hk_default, shortcut_status, combo_display};
 use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, release_print_screen, set_autostart, tray_action, tray_action_index, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
 use win::{
-    disable_dwm_transitions, hwnd_of, maximize_work_area, raise_to_front,
+    prepare_window, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
-    show_top_center,
+    show_recentered,
 };
 pub(crate) use win::{show_centered, show_remembered};
 
@@ -384,13 +384,13 @@ fn open_in_viewer(viewer: &slint::Weak<ViewerWindow>, state: &ViewerState, path:
         v.set_upload_configured(load_settings().upload_ready());
         let _ = v.show();
         raise_to_front(v.window()); // restore if minimized + raise over the foreground
-        disable_dwm_transitions(v.window());
+        prepare_window(v.window());
         v.set_is_maximized(true);
         if !maximize_work_area(v.window()) {
             let vw = v.as_weak();
             slint::Timer::single_shot(Duration::ZERO, move || {
                 if let Some(v) = vw.upgrade() {
-                    disable_dwm_transitions(v.window());
+                    prepare_window(v.window());
                     maximize_work_area(v.window());
                 }
             });
@@ -448,7 +448,7 @@ macro_rules! wire_drag {
         let w = $w.as_weak();
         $w.on_drag_move(move |dx, dy| {
             if let Some(win) = w.upgrade() {
-                let scale = win.window().scale_factor();
+                let scale = win::window_scale(win.window());
                 let pos = win.window().position();
                 win.window().set_position(slint::PhysicalPosition::new(
                     pos.x + (dx * scale) as i32,
@@ -459,22 +459,22 @@ macro_rules! wire_drag {
     }};
 }
 
-/// The all-in-one bar (logical px). Wider than the two pills need: they size
-/// themselves to their labels and sit centred, so the slack is transparent
-/// window either side and a language with longer words just eats into it
-/// instead of clipping.
+/// The all-in-one menu (logical px). Larger than the card needs: it sizes
+/// itself to its labels and sits centred, so the slack is transparent window
+/// around it — room for a language with longer words, and the margin a click
+/// past the card dismisses on.
 ///
-/// 1100 is set by the worst case, which is German: every mode button takes the
-/// width of the widest label in the row, and "Bildschirm aufzeichnen" makes
-/// that the widest. Measured, that bar comes to 1056; English lands near 780
-/// and Chinese under 600, both just leaving more of the window transparent.
-/// If a translation ever grows past the 44px of headroom, the bar clips —
-/// re-measure rather than assuming, the way this number was got.
+/// 1000x420 is set by the worst case, which is German: every cell takes the
+/// width of the widest label, and "Bildschirm aufzeichnen" (177px at the body
+/// size) makes that the widest, so its four-column card comes to ~766x253.
+/// English lands near 570 wide and Chinese under 440, both just leaving more of
+/// the window transparent. If a translation ever grows past the headroom the
+/// card clips — re-measure rather than assuming, the way this number was got.
 /// Keep in step with the `width` / `height` on MenuWindow in menu.slint:
-/// that sizes the scene, this sizes the OS window, and a mismatch lays the bar
+/// that sizes the scene, this sizes the OS window, and a mismatch lays the card
 /// out centred in the smaller of the two without anything failing.
-const MENU_W: f32 = 1100.0;
-const MENU_H: f32 = 100.0;
+const MENU_W: f32 = 1000.0;
+const MENU_H: f32 = 420.0;
 
 /// Widest the Settings window opens (logical px); `show_fitted` derives its
 /// height from this at 16:10 and shrinks both to fit a smaller work area.
@@ -734,7 +734,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let actions_dismiss = actions_dismiss.clone();
         move || {
             if let Some(m) = menu.upgrade() {
-                disable_dwm_transitions(m.window()); // kill the close fade so it's
+                prepare_window(m.window()); // kill the close fade so it's
                 let _ = m.hide(); // gone (not mid-fade) before the 40ms grab
             }
             let actions = actions.clone();
@@ -824,12 +824,12 @@ fn main() -> Result<(), slint::PlatformError> {
                     b.set_mic_on(s.capture_mic);
                     b.set_active(true);
                     let _ = b.show();
-                    disable_dwm_transitions(b.window());
+                    prepare_window(b.window());
                     if !place_bottom_center(b.window()) {
                         let bw = b.as_weak();
                         slint::Timer::single_shot(Duration::ZERO, move || {
                             if let Some(b) = bw.upgrade() {
-                                disable_dwm_transitions(b.window());
+                                prepare_window(b.window());
                                 place_bottom_center(b.window());
                             }
                         });
@@ -925,7 +925,7 @@ fn main() -> Result<(), slint::PlatformError> {
         move || {
             records.set(false);
             if let Some(m) = menu.upgrade() {
-                disable_dwm_transitions(m.window()); // kill the close fade so the
+                prepare_window(m.window()); // kill the close fade so the
                 let _ = m.hide(); // menu isn't caught mid-fade in the grab
             }
             open();
@@ -1116,7 +1116,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let ocr = start_ocr_region.clone();
         move || {
             if let Some(m) = menu.upgrade() {
-                disable_dwm_transitions(m.window()); // kill the close fade before the grab
+                prepare_window(m.window()); // kill the close fade before the grab
                 let _ = m.hide();
             }
             ocr();
@@ -1398,7 +1398,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
                 "menu" => {
                     if let Some(m) = mw.upgrade() {
-                        show_top_center(&m, MENU_W, MENU_H);
+                        show_recentered(&m, MENU_W, MENU_H);
                     }
                 }
                 "history" => {
@@ -1478,7 +1478,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     "fullscreen" => m.invoke_capture_fullscreen(),
                     "window" => m.invoke_capture_window(),
                     "record" => m.invoke_capture_record(),
-                    "menu" => show_top_center(&m, MENU_W, MENU_H),
+                    "menu" => show_recentered(&m, MENU_W, MENU_H),
                     _ => ocr_region(),
                 }
             } else if let (Some(code), Some(b)) = (rec_code, bw_hk.upgrade()) {
@@ -1509,7 +1509,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         "timer" => m.invoke_capture_timer(),
                         "record" => m.invoke_capture_record(),
                         // Default (incl. unset): open the all-in-one menu.
-                        _ => show_top_center(&m, MENU_W, MENU_H),
+                        _ => show_recentered(&m, MENU_W, MENU_H),
                     }
                 }
                 continue;
@@ -1541,7 +1541,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let _ = t.show();
             // Kill the DWM open/close fade so the menu appears and vanishes
             // instantly (otherwise it lingers on hide, slower than it opened).
-            disable_dwm_transitions(t.window());
+            prepare_window(t.window());
             // Small popup anchored at the cursor (not a fullscreen overlay).
             place_at_cursor_topmost(t.window(), position.x as i32, position.y as i32);
             tray_settle = 3; // let it settle before the focus-loss poll kicks in
@@ -1640,7 +1640,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let m = menu_w.as_weak();
         slint::Timer::single_shot(Duration::from_millis(150), move || {
             if let Some(m) = m.upgrade() {
-                show_top_center(&m, MENU_W, MENU_H);
+                show_recentered(&m, MENU_W, MENU_H);
             }
         });
     }
@@ -1656,7 +1656,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 Some(p) => open_in_viewer(&vw, &vs, p),
                 None => {
                     if let Some(m) = mw.upgrade() {
-                        show_top_center(&m, MENU_W, MENU_H);
+                        show_recentered(&m, MENU_W, MENU_H);
                     }
                 }
             }));

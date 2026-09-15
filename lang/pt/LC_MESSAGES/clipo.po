@@ -29,6 +29,30 @@ msgstr "Excluir"
 msgid "Export as GIF"
 msgstr "Exportar como GIF"
 
+msgid "Uploading…"
+msgstr "Enviando…"
+
+msgid "Upload failed: {}"
+msgstr "Falha no envio: {}"
+
+msgid "GIF saved"
+msgstr "GIF salvo"
+
+msgid "GIF failed: {}"
+msgstr "Falha no GIF: {}"
+
+msgid "Disconnected."
+msgstr "Desconectado."
+
+msgid "Fill every field to enable upload."
+msgstr "Preencha todos os campos para habilitar o envio."
+
+msgid "Testing…"
+msgstr "Testando…"
+
+msgid "Failed: {}"
+msgstr "Falhou: {}"
+
 msgid "Minimize"
 msgstr "Minimizar"
 
@@ -185,6 +209,9 @@ msgstr "Nenhum texto encontrado"
 msgid "The image doesn't contain any recognizable characters."
 msgstr "A imagem não contém caracteres reconhecíveis."
 
+msgid "{} words · {} chars"
+msgstr "{} palavras · {} caracteres"
+
 msgid "Copied"
 msgstr "Copiado"
 
@@ -212,8 +239,14 @@ msgstr "Parar"
 msgid "In conflict"
 msgstr "Em conflito"
 
+msgid "Windows has it"
+msgstr "O Windows usa"
+
 msgid "Active"
 msgstr "Ativo"
+
+msgid "Take it back"
+msgstr "Recuperar"
 
 msgid "Press keys…"
 msgstr "Pressione as teclas…"
@@ -260,17 +293,14 @@ msgstr "Clipo vive na bandeja do sistema. Com isso ligado, inicia automaticament
 msgid "Open images with Clipo"
 msgstr "Abrir imagens com o Clipo"
 
+msgid "Add Clipo to the \"Open with\" menu for images"
+msgstr "Adicionar o Clipo ao menu \"Abrir com\" para imagens"
+
 msgid "Tray icon left-click"
 msgstr "Clique esquerdo no ícone"
 
 msgid "What a left-click on the tray icon does. Right-click always opens the menu."
 msgstr "O que o clique esquerdo no ícone da bandeja faz. O clique direito sempre abre o menu."
-
-msgid "Area"
-msgstr "Área"
-
-msgid "Fullscreen"
-msgstr "Tela cheia"
 
 msgid "Timer"
 msgstr "Temporizador"
@@ -293,6 +323,12 @@ msgstr "Dispensar o painel de captura automaticamente"
 msgid "How long the post-capture panel stays before hiding."
 msgstr "Quanto tempo o painel pós-captura permanece antes de ocultar."
 
+msgid "Copy to clipboard"
+msgstr "Copiar para a área de transferência"
+
+msgid "Copy every capture automatically"
+msgstr "Copiar automaticamente cada captura"
+
 msgid "Captures folder"
 msgstr "Pasta de capturas"
 
@@ -300,7 +336,7 @@ msgid "Choose…"
 msgstr "Escolher…"
 
 msgid "Reset"
-msgstr "Restaurar"
+msgstr "Redefinir"
 
 msgid "Screenshot format"
 msgstr "Formato da captura"
@@ -353,23 +389,26 @@ msgstr "Mostrar cliques do mouse"
 msgid "Marks each click with a brief ring while recording — handy for demos."
 msgstr "Marca cada clique com um anel durante a gravação — bom pra demos."
 
+msgid "Software encoder (compatibility)"
+msgstr "Codificador por software (compatibilidade)"
+
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "Usa a CPU quando o codificador da GPU falha; liga sozinho após um travamento."
+
 msgid "Global — click a shortcut to rebind it."
 msgstr "Global — clique num atalho para reconfigurá-lo."
 
 msgid "Restore defaults"
 msgstr "Restaurar padrões"
 
-msgid "Capture region"
-msgstr "Capturar região"
+msgid "All-in-one menu"
+msgstr "Menu completo"
 
 msgid "Capture fullscreen"
 msgstr "Capturar tela inteira"
 
 msgid "Capture window"
 msgstr "Capturar janela"
-
-msgid "All-in-one menu"
-msgstr "Menu completo"
 
 msgid "Extract text (OCR)"
 msgstr "Extrair texto (OCR)"
@@ -389,6 +428,24 @@ msgstr "Screenshot + screen recording nativo pra Windows."
 msgid "Updates"
 msgstr "Atualizações"
 
+msgid "Checking…"
+msgstr "Verificando…"
+
+msgid "You're on the latest version."
+msgstr "Você está na versão mais recente."
+
+msgid "Version {} is available."
+msgstr "A versão {} está disponível."
+
+msgid "Couldn't check: {}"
+msgstr "Não foi possível verificar: {}"
+
+msgid "Downloading update…"
+msgstr "Baixando atualização…"
+
+msgid "Update failed: {}"
+msgstr "Falha na atualização: {}"
+
 msgid "Check whether a newer version is available."
 msgstr "Verifique se há uma versão mais nova."
 
@@ -397,9 +454,6 @@ msgstr "Instalando…"
 
 msgid "Update now"
 msgstr "Atualizar agora"
-
-msgid "Checking…"
-msgstr "Verificando…"
 
 msgid "Check for updates"
 msgstr "Procurar atualizações"
@@ -410,6 +464,9 @@ msgstr "Diagnóstico"
 msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
 msgstr "Copia o bloco de versões pro clipboard. Cole num relatório de bug pra reprodutibilidade exata."
 
+msgid "Copied!"
+msgstr "Copiado!"
+
 msgid "Copy info"
 msgstr "Copiar info"
 
@@ -419,8 +476,47 @@ msgstr "Restaurar configurações"
 msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
 msgstr "Devolve todas as preferências (incluindo atalhos personalizados) ao estado de fábrica. Não afeta capturas já salvas."
 
-msgid "Click to confirm"
-msgstr "Clique para confirmar"
+msgid "Online save"
+msgstr "Salvar online"
+
+msgid "Bring your own keys — captures upload to your bucket and the public link is copied to the clipboard."
+msgstr "Use suas próprias chaves — as capturas são enviadas para o seu bucket e o link público é copiado para a área de transferência."
+
+msgid "Region"
+msgstr "Região"
+
+msgid "Account ID"
+msgstr "ID da conta"
+
+msgid "your R2 account id"
+msgstr "seu ID de conta R2"
+
+msgid "Access Key ID"
+msgstr "ID da chave de acesso"
+
+msgid "access key"
+msgstr "chave de acesso"
+
+msgid "Secret Access Key"
+msgstr "Chave de acesso secreta"
+
+msgid "secret key"
+msgstr "chave secreta"
+
+msgid "bucket name"
+msgstr "nome do bucket"
+
+msgid "Public URL"
+msgstr "URL pública"
+
+msgid "Disconnect"
+msgstr "Desconectar"
+
+msgid "Save & test"
+msgstr "Salvar e testar"
+
+msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
+msgstr "Todos os atalhos voltam à combinação padrão. As outras preferências não são afetadas."
 
 msgid "Capture with timer"
 msgstr "Capturar com timer"
@@ -464,6 +560,15 @@ msgstr "A pré-visualização de vídeo ainda não é suportada aqui."
 msgid "Open externally"
 msgstr "Abrir externamente"
 
+msgid "Zoom out"
+msgstr "Reduzir zoom"
+
+msgid "Fit to window"
+msgstr "Ajustar à janela"
+
+msgid "Zoom in"
+msgstr "Aumentar zoom"
+
 msgid "Previous"
 msgstr "Anterior"
 
@@ -473,132 +578,3 @@ msgstr "Próxima"
 msgid "No capturable windows"
 msgstr "Nenhuma janela capturável"
 
-
-msgid "You're on the latest version."
-msgstr "Você está na versão mais recente."
-
-msgid "Version {} is available."
-msgstr "A versão {} está disponível."
-
-msgid "Couldn't check: {}"
-msgstr "Não foi possível verificar: {}"
-
-msgid "Downloading update…"
-msgstr "Baixando atualização…"
-
-msgid "Update failed: {}"
-msgstr "Falha na atualização: {}"
-
-msgid "Add Clipo to the \"Open with\" menu for images"
-msgstr "Adicionar o Clipo ao menu \"Abrir com\" para imagens"
-
-msgid "Copy to clipboard"
-msgstr "Copiar para a área de transferência"
-
-msgid "Copy every capture automatically"
-msgstr "Copiar automaticamente cada captura"
-
-msgid "Online save"
-msgstr "Salvar online"
-
-msgid "Bring your own keys — captures upload to your bucket and the public link is copied to the clipboard."
-msgstr "Use suas próprias chaves — as capturas são enviadas para o seu bucket e o link público é copiado para a área de transferência."
-
-msgid "Endpoint"
-msgstr "Endpoint"
-
-msgid "Region"
-msgstr "Região"
-
-msgid "Account ID"
-msgstr "ID da conta"
-
-msgid "your R2 account id"
-msgstr "seu ID de conta R2"
-
-msgid "Access Key ID"
-msgstr "ID da chave de acesso"
-
-msgid "access key"
-msgstr "chave de acesso"
-
-msgid "Secret Access Key"
-msgstr "Chave de acesso secreta"
-
-msgid "secret key"
-msgstr "chave secreta"
-
-msgid "Bucket"
-msgstr "Bucket"
-
-msgid "bucket name"
-msgstr "nome do bucket"
-
-msgid "Public URL"
-msgstr "URL pública"
-
-msgid "Disconnect"
-msgstr "Desconectar"
-
-msgid "Save & test"
-msgstr "Salvar e testar"
-
-msgid "Uploading…"
-msgstr "Enviando…"
-
-msgid "Upload failed: {}"
-msgstr "Falha no envio: {}"
-
-msgid "GIF saved"
-msgstr "GIF salvo"
-
-msgid "GIF failed: {}"
-msgstr "Falha no GIF: {}"
-
-msgid "Disconnected."
-msgstr "Desconectado."
-
-msgid "Fill every field to enable upload."
-msgstr "Preencha todos os campos para habilitar o envio."
-
-msgid "Testing…"
-msgstr "Testando…"
-
-msgid "Failed: {}"
-msgstr "Falhou: {}"
-
-msgid "{} words · {} chars"
-msgstr "{} palavras · {} caracteres"
-
-msgid "Software encoder (compatibility)"
-msgstr "Codificador por software (compatibilidade)"
-
-msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
-msgstr "Usa a CPU quando o codificador da GPU falha; liga sozinho após um travamento."
-
-msgid "Record"
-msgstr "Gravar"
-
-msgid "Menu"
-msgstr "Menu"
-
-msgid "Copied!"
-msgstr "Copiado!"
-
-msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
-msgstr "Todos os atalhos voltam à combinação padrão. As outras preferências não são afetadas."
-
-msgid "Zoom out"
-msgstr "Reduzir zoom"
-
-msgid "Zoom in"
-msgstr "Aumentar zoom"
-
-msgid "Fit to window"
-msgstr "Ajustar à janela"
-
-msgid "Windows has it"
-msgstr "O Windows usa"
-
-msgid "Take it back"
-msgstr "Recuperar"

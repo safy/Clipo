@@ -29,6 +29,30 @@ msgstr "حذف"
 msgid "Export as GIF"
 msgstr "تصدير كملف GIF"
 
+msgid "Uploading…"
+msgstr "جارٍ الرفع…"
+
+msgid "Upload failed: {}"
+msgstr "فشل الرفع: {}"
+
+msgid "GIF saved"
+msgstr "تم حفظ GIF"
+
+msgid "GIF failed: {}"
+msgstr "فشل إنشاء GIF: {}"
+
+msgid "Disconnected."
+msgstr "تم قطع الاتصال."
+
+msgid "Fill every field to enable upload."
+msgstr "املأ جميع الحقول لتمكين الرفع."
+
+msgid "Testing…"
+msgstr "جارٍ الاختبار…"
+
+msgid "Failed: {}"
+msgstr "فشل: {}"
+
 msgid "Minimize"
 msgstr "تصغير"
 
@@ -185,6 +209,9 @@ msgstr "لم يُعثر على نص"
 msgid "The image doesn't contain any recognizable characters."
 msgstr "لا تحتوي الصورة على أي حروف يمكن التعرف عليها."
 
+msgid "{} words · {} chars"
+msgstr "{} كلمة · {} حرف"
+
 msgid "Copied"
 msgstr "تم النسخ"
 
@@ -212,8 +239,14 @@ msgstr "إيقاف"
 msgid "In conflict"
 msgstr "في تعارض"
 
+msgid "Windows has it"
+msgstr "ويندوز يستخدمه"
+
 msgid "Active"
 msgstr "نشط"
+
+msgid "Take it back"
+msgstr "استعد المفتاح"
 
 msgid "Press keys…"
 msgstr "اضغط المفاتيح…"
@@ -260,17 +293,14 @@ msgstr "يعمل Clipo في علبة النظام. عند تفعيل هذا ال
 msgid "Open images with Clipo"
 msgstr "فتح الصور باستخدام Clipo"
 
+msgid "Add Clipo to the \"Open with\" menu for images"
+msgstr "إضافة Clipo إلى قائمة \"فتح باستخدام\" للصور"
+
 msgid "Tray icon left-click"
 msgstr "النقر الأيسر على الأيقونة"
 
 msgid "What a left-click on the tray icon does. Right-click always opens the menu."
 msgstr "ما يفعله النقر الأيسر على أيقونة شريط النظام. النقر الأيمن يفتح القائمة دائمًا."
-
-msgid "Area"
-msgstr "منطقة"
-
-msgid "Fullscreen"
-msgstr "ملء الشاشة"
 
 msgid "Menu"
 msgstr "القائمة"
@@ -288,13 +318,19 @@ msgid "Show magnifier when selecting a region"
 msgstr "إظهار المكبّر عند تحديد منطقة"
 
 msgid "A 4× zoom under the cursor with the live width × height, for pixel-precise selections."
-msgstr "يعرض تكبير 4× للبكسلات تحت المؤشر مع العرض × الارتفاع الحاليين أسفله أثناء السحب. مفيد للتحديد الدقيق بالبكسل؛ معطّل افتراضيًا للحفاظ على وضوح التراكب."
+msgstr "تكبير 4× أسفل المؤشر مع العرض × الارتفاع الحاليين، للتحديد الدقيق بالبكسل."
 
 msgid "Auto-dismiss the capture panel"
 msgstr "إغلاق لوحة الالتقاط تلقائيًا"
 
 msgid "How long the post-capture panel stays before hiding."
 msgstr "مدة بقاء لوحة ما بعد الالتقاط قبل إخفائها."
+
+msgid "Copy to clipboard"
+msgstr "نسخ إلى الحافظة"
+
+msgid "Copy every capture automatically"
+msgstr "نسخ كل لقطة تلقائيًا"
 
 msgid "Captures folder"
 msgstr "مجلد اللقطات"
@@ -309,7 +345,7 @@ msgid "Screenshot format"
 msgstr "تنسيق لقطة الشاشة"
 
 msgid "PNG is lossless (larger); JPEG is smaller but lossy. Recordings are always MP4."
-msgstr "يحتفظ PNG بكل بكسل (بدون فقدان، ملفات أكبر). أما JPEG فأصغر لكنه بفقدان — مناسب للمشاركة، وأقل ملاءمة للقطات الغنية بالنص. التسجيلات دائمًا بصيغة MP4."
+msgstr "PNG بدون فقدان (أكبر حجمًا)؛ JPEG أصغر لكن بفقدان. التسجيلات دائمًا MP4."
 
 msgid "Cloud upload"
 msgstr "التحميل السحابي"
@@ -330,7 +366,7 @@ msgid "Capture microphone"
 msgstr "تسجيل الميكروفون"
 
 msgid "Also records your microphone, mixed with system audio into one track."
-msgstr "يسجّل أيضًا الميكروفون الافتراضي. عند تفعيل صوت النظام كذلك، يُدمج المساران في مسار واحد (عبر ffmpeg عند الإيقاف، دون أي تكلفة أثناء التسجيل)."
+msgstr "يسجّل الميكروفون أيضًا، ممزوجًا مع صوت النظام في مسار واحد."
 
 msgid "Recording frame rate"
 msgstr "معدل إطارات التسجيل"
@@ -354,7 +390,13 @@ msgid "Show mouse clicks"
 msgstr "إظهار نقرات الفأرة"
 
 msgid "Marks each click with a brief ring while recording — handy for demos."
-msgstr "يرسم حلقة قصيرة متوسعة عند كل نقرة أثناء التسجيل. مفيد لمقاطع الفيديو التعليمية والتجريبية؛ عطّله للتسجيل العام."
+msgstr "يحدّد كل نقرة بحلقة قصيرة أثناء التسجيل — مناسب للعروض التوضيحية."
+
+msgid "Software encoder (compatibility)"
+msgstr "مُرمِّز برمجي (التوافق)"
+
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "يستخدم المعالج عند عدم استقرار مُرمِّز كرت الشاشة؛ ويُفعَّل تلقائيًا بعد التعطل."
 
 msgid "Global — click a shortcut to rebind it."
 msgstr "عام — انقر على اختصار لإعادة تعيينه."
@@ -362,17 +404,14 @@ msgstr "عام — انقر على اختصار لإعادة تعيينه."
 msgid "Restore defaults"
 msgstr "استعادة الإعدادات الافتراضية"
 
-msgid "Capture region"
-msgstr "التقاط منطقة"
+msgid "All-in-one menu"
+msgstr "قائمة شاملة"
 
 msgid "Capture fullscreen"
 msgstr "التقاط الشاشة الكاملة"
 
 msgid "Capture window"
 msgstr "التقاط نافذة"
-
-msgid "All-in-one menu"
-msgstr "قائمة شاملة"
 
 msgid "Extract text (OCR)"
 msgstr "استخراج النص (OCR)"
@@ -392,90 +431,8 @@ msgstr "لقطات وتسجيل شاشة أصلي لنظام Windows."
 msgid "Updates"
 msgstr "التحديثات"
 
-msgid "Check whether a newer version is available."
-msgstr "تحقق مما إذا كان هناك إصدار أحدث."
-
-msgid "Installing…"
-msgstr "جارٍ التثبيت…"
-
-msgid "Update now"
-msgstr "تحديث الآن"
-
 msgid "Checking…"
 msgstr "جارٍ التحقق…"
-
-msgid "Check for updates"
-msgstr "التحقق من التحديثات"
-
-msgid "Diagnostic"
-msgstr "التشخيص"
-
-msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
-msgstr "ينسخ كتلة معلومات الإصدارات إلى الحافظة. ألصقها في تقرير الخلل لإعادة إنتاج دقيقة."
-
-msgid "Copy info"
-msgstr "نسخ المعلومات"
-
-msgid "Reset settings"
-msgstr "إعادة تعيين الإعدادات"
-
-msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
-msgstr "يعيد جميع التفضيلات (بما فيها الاختصارات المخصصة) إلى حالة المصنع. لا يؤثّر على اللقطات المحفوظة."
-
-msgid "Click to confirm"
-msgstr "انقر للتأكيد"
-
-msgid "Capture with timer"
-msgstr "التقاط بمؤقت"
-
-msgid "Record fullscreen"
-msgstr "تسجيل الشاشة الكاملة"
-
-msgid "Record region…"
-msgstr "تسجيل منطقة…"
-
-msgid "Pause recording"
-msgstr "إيقاف التسجيل مؤقتًا"
-
-msgid "Resume recording"
-msgstr "استئناف التسجيل"
-
-msgid "Discard recording"
-msgstr "تجاهل التسجيل"
-
-msgid "Unmute system audio"
-msgstr "إلغاء كتم صوت النظام"
-
-msgid "Unmute microphone"
-msgstr "إلغاء كتم الميكروفون"
-
-msgid "History…"
-msgstr "السجل…"
-
-msgid "Open captures folder"
-msgstr "فتح مجلد اللقطات"
-
-msgid "Settings…"
-msgstr "الإعدادات…"
-
-msgid "Quit Clipo"
-msgstr "إنهاء Clipo"
-
-msgid "Video preview isn't supported here yet."
-msgstr "معاينة الفيديو غير مدعومة هنا بعد."
-
-msgid "Open externally"
-msgstr "فتح خارجيًا"
-
-msgid "Previous"
-msgstr "السابق"
-
-msgid "Next"
-msgstr "التالي"
-
-msgid "No capturable windows"
-msgstr "لا توجد نوافذ قابلة للالتقاط"
-
 
 msgid "You're on the latest version."
 msgstr "أنت تستخدم أحدث إصدار."
@@ -492,14 +449,35 @@ msgstr "جارٍ تنزيل التحديث…"
 msgid "Update failed: {}"
 msgstr "فشل التحديث: {}"
 
-msgid "Add Clipo to the \"Open with\" menu for images"
-msgstr "إضافة Clipo إلى قائمة \"فتح باستخدام\" للصور"
+msgid "Check whether a newer version is available."
+msgstr "تحقق مما إذا كان هناك إصدار أحدث."
 
-msgid "Copy to clipboard"
-msgstr "نسخ إلى الحافظة"
+msgid "Installing…"
+msgstr "جارٍ التثبيت…"
 
-msgid "Copy every capture automatically"
-msgstr "نسخ كل لقطة تلقائيًا"
+msgid "Update now"
+msgstr "تحديث الآن"
+
+msgid "Check for updates"
+msgstr "التحقق من التحديثات"
+
+msgid "Diagnostic"
+msgstr "التشخيص"
+
+msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
+msgstr "ينسخ كتلة معلومات الإصدارات إلى الحافظة. ألصقها في تقرير الخلل لإعادة إنتاج دقيقة."
+
+msgid "Copied!"
+msgstr "تم النسخ!"
+
+msgid "Copy info"
+msgstr "نسخ المعلومات"
+
+msgid "Reset settings"
+msgstr "إعادة تعيين الإعدادات"
+
+msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
+msgstr "يعيد جميع التفضيلات (بما فيها الاختصارات المخصصة) إلى حالة المصنع. لا يؤثّر على اللقطات المحفوظة."
 
 msgid "Online save"
 msgstr "حفظ عبر الإنترنت"
@@ -546,59 +524,66 @@ msgstr "قطع الاتصال"
 msgid "Save & test"
 msgstr "حفظ واختبار"
 
-msgid "Uploading…"
-msgstr "جارٍ الرفع…"
-
-msgid "Upload failed: {}"
-msgstr "فشل الرفع: {}"
-
-msgid "GIF saved"
-msgstr "تم حفظ GIF"
-
-msgid "GIF failed: {}"
-msgstr "فشل إنشاء GIF: {}"
-
-msgid "Disconnected."
-msgstr "تم قطع الاتصال."
-
-msgid "Fill every field to enable upload."
-msgstr "املأ جميع الحقول لتمكين الرفع."
-
-msgid "Testing…"
-msgstr "جارٍ الاختبار…"
-
-msgid "Failed: {}"
-msgstr "فشل: {}"
-
-msgid "{} words · {} chars"
-msgstr "{} كلمة · {} حرف"
-
-msgid "Software encoder (compatibility)"
-msgstr "مُرمِّز برمجي (التوافق)"
-
-msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
-msgstr "يستخدم المعالج عند عدم استقرار مُرمِّز كرت الشاشة؛ ويُفعَّل تلقائيًا بعد التعطل."
-
-msgid "Record"
-msgstr "تسجيل"
-
-msgid "Copied!"
-msgstr "تم النسخ!"
-
 msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
 msgstr "تعود كل الاختصارات إلى تركيبتها الافتراضية. لا تتأثر التفضيلات الأخرى."
 
-msgid "Zoom out"
-msgstr "تصغير"
+msgid "Capture with timer"
+msgstr "التقاط بمؤقت"
 
-msgid "Zoom in"
-msgstr "تكبير"
+msgid "Record fullscreen"
+msgstr "تسجيل الشاشة الكاملة"
+
+msgid "Record region…"
+msgstr "تسجيل منطقة…"
+
+msgid "Pause recording"
+msgstr "إيقاف التسجيل مؤقتًا"
+
+msgid "Resume recording"
+msgstr "استئناف التسجيل"
+
+msgid "Discard recording"
+msgstr "تجاهل التسجيل"
+
+msgid "Unmute system audio"
+msgstr "إلغاء كتم صوت النظام"
+
+msgid "Unmute microphone"
+msgstr "إلغاء كتم الميكروفون"
+
+msgid "History…"
+msgstr "السجل…"
+
+msgid "Open captures folder"
+msgstr "فتح مجلد اللقطات"
+
+msgid "Settings…"
+msgstr "الإعدادات…"
+
+msgid "Quit Clipo"
+msgstr "إنهاء Clipo"
+
+msgid "Video preview isn't supported here yet."
+msgstr "معاينة الفيديو غير مدعومة هنا بعد."
+
+msgid "Open externally"
+msgstr "فتح خارجيًا"
+
+msgid "Zoom out"
+msgstr "إبعاد"
 
 msgid "Fit to window"
 msgstr "ملاءمة النافذة"
 
-msgid "Windows has it"
-msgstr "ويندوز يستخدمه"
+msgid "Zoom in"
+msgstr "تقريب"
 
-msgid "Take it back"
-msgstr "استعد المفتاح"
+msgid "Previous"
+msgstr "السابق"
+
+msgid "Next"
+msgstr "التالي"
+
+msgid "No capturable windows"
+msgstr "لا توجد نوافذ قابلة للالتقاط"
+

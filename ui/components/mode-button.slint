@@ -2,56 +2,66 @@ import { Theme } from "../theme.slint";
 import { Icon } from "icon.slint";
 import { Clickable } from "clickable.slint";
 
-// One capture mode in the all-in-one bar: icon over label, on a pill that only
-// fills on hover.
+// One cell of the all-in-one menu: icon over label on its own card, which lifts
+// off the menu's darker canvas and takes the accent edge on hover.
 //
-// Stacked rather than side-by-side because that is what keeps the bar narrow.
-// Laid out horizontally, seven modes with their labels run past 900px — wider
-// than most of what people point this thing at, which defeats moving it off
-// the centre of the screen in the first place.
+// Stacked rather than side-by-side because that is what keeps the menu small.
+// Laid out side-by-side, a row of four labelled cells runs past 1000px — wider
+// than most of what people point this thing at, and the menu sits over exactly
+// that.
 export component ModeButton inherits Rectangle {
     in property <string> label;
     in property <image> icon;
     callback clicked;
 
-    // What this button would take on its own, label included. The bar reads
-    // every button's and hands them all back the largest, so the row is a set
-    // of equal cells instead of one whose rhythm ripples with word lengths.
+    // What this button would take on its own, label included. The menu reads
+    // every button's and hands them all back the largest, so the grid is a set
+    // of equal cells instead of columns whose rhythm ripples with word lengths.
     //
     // Measured per language rather than fixed: one constant big enough for
-    // German ("Bildschirm aufzeichnen", 146px) would give Chinese ("捕获区域",
-    // 70px) a bar twice the width of anything in it.
+    // German ("Bildschirm aufzeichnen", 177px) would give Chinese ("捕获区域",
+    // 84px) a menu twice the width of anything in it.
     //
-    // The floor keeps a short word like "Window" from getting a target
-    // narrower than the icon above it.
-    out property <length> natural: max(txt.width + 22px, 64px);
-    // Set by the bar to the widest `natural` in the row. min and preferred
+    // The floor keeps a short word like "Window" from getting a card narrower
+    // than it is tall.
+    out property <length> natural: max(txt.width + 32px, 84px);
+    // Set by the menu to the widest `natural` in the grid. min and preferred
     // together, so a layout with room to spare does not stretch one cell.
     in property <length> cell;
     min-width: root.cell;
     preferred-width: root.cell;
 
-    height: 52px;
-    border-radius: Theme.radius-sm;
-    background: touch.has-hover ? Theme.surface-2 : transparent;
+    // Gap between the icon and its label, and the one number the two vertical
+    // offsets below are written from.
+    private property <length> gap: 8px;
+
+    height: 78px;
+    border-radius: Theme.radius-md;
+    // No resting border — the fill alone separates the card from the canvas
+    // behind it (cleaner on dark). The accent edge appears only on hover.
+    background: touch.has-hover ? Theme.surface-2 : Theme.surface-1;
+    border-width: touch.has-hover ? 1px : 0px;
+    border-color: Theme.accent;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
     // Positioned, not laid out: `natural` reads `txt.width`, and a layout that
-    // also sized the text from the parent would close the loop.
-    Icon {
+    // also sized the text from the parent would close the loop. Centred from
+    // the two heights rather than parked at fixed offsets, so the card's height
+    // is the only number to change.
+    ico := Icon {
         source: root.icon;
-        size: 18px;
+        size: 24px;
         color: touch.has-hover ? Theme.accent-hover : Theme.fg-muted;
         x: (parent.width - self.width) / 2;
-        y: 9px;
+        y: (parent.height - (self.height + root.gap + txt.height)) / 2;
     }
     txt := Text {
         text: root.label;
-        color: touch.has-hover ? Theme.fg : Theme.fg-muted;
-        font-size: Theme.text-small;
+        color: Theme.fg;
+        font-size: Theme.text-body;
         x: (parent.width - self.width) / 2;
-        y: 32px;
+        y: ico.y + ico.height + root.gap;
     }
     touch := Clickable { clicked => { root.clicked(); } }
 }

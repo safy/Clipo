@@ -509,7 +509,7 @@ export component SettingsWindow inherits Window {
                     title: @tr("Tray icon left-click");
                     subtitle: @tr("What a left-click on the tray icon does. Right-click always opens the menu.");
                     Dropdown {
-                        options: [@tr("Menu"), @tr("Area"), @tr("Fullscreen"), @tr("Timer"), @tr("Record")];
+                        options: [@tr("Menu"), @tr("Capture area"), @tr("Full screen"), @tr("Timer"), @tr("Record screen")];
                         current <=> root.tray-left-click;
                         changed(i) => { root.set-tray-left-click(i); }
                     }
@@ -688,7 +688,7 @@ export component SettingsWindow inherits Window {
                 Card {
                     ShortcutRow { label: @tr("All-in-one menu"); combo: root.sc-menu; status: root.sc-status[0]; recording: root.recording == 0; clicked => { root.recording = 0; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Capture region"); combo: root.sc-region; status: root.sc-status[1]; recording: root.recording == 1; clicked => { root.recording = 1; } fix => { root.release-print-screen(); } }
+                    ShortcutRow { label: @tr("Capture area"); combo: root.sc-region; status: root.sc-status[1]; recording: root.recording == 1; clicked => { root.recording = 1; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
                     ShortcutRow { label: @tr("Capture fullscreen"); combo: root.sc-fullscreen; status: root.sc-status[2]; recording: root.recording == 2; clicked => { root.recording = 2; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }

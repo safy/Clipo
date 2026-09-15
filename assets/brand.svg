@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Clipo's app icon: the screenshot glyph in white on a tile of the brand
+       indigo. Source of both assets/icon.ico and assets/tray-32.rgba —
+       regenerate them with tools/gen-icon whenever this file changes.
+
+       The tile's proportions are Zerem's, measured off
+       crates/zerem-core/src/icon.rs in that repo, so the two sit beside each
+       other in a taskbar as one family rather than as two applications that
+       happen to share an author. The fill is not: Zerem lights its tile from
+       two corners, and this one is the plain indigo ramp it was asked for. -->
+  <defs>
+    <!-- Corner to corner at 147°, down and to the right — the endpoints run
+         past the box so the last stop actually arrives. -->
+    <linearGradient id="fill" gradientUnits="userSpaceOnUse" x1="31.6" y1="-20.5" x2="224.4" y2="276.5">
+      <stop offset="0" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+  </defs>
+  <!-- 0.307 of the side: Zerem's corner, itself matched to Vayou's squircle by
+       how round the two read on the 45° diagonal. -->
+  <rect width="256" height="256" rx="78.6" ry="78.6" fill="url(#fill)"/>
+  <!-- The mark takes 0.64 of the tile, which is where Zerem's 0.62 lands for a
+       glyph shaped like this one: that number was set for a bolt, whose two
+       sharp tips crowd the edge they aim at, and this mark is very nearly
+       square — the same shape Vayou's is, at 0.657 by 0.628 of its own tile.
+       The glyph is 21 units across, centred on (12,12) of its 24-unit box, so
+       7.8x puts it at 164 of 256. -->
+  <g transform="translate(128 128) scale(7.8) translate(-12 -12)">
+    <path fill="#ffffff" d="M17,4.5 C18.325472,4.5 19.4100378,5.53153766 19.4946823,6.83562452 L19.5,7 L19.5,16.5 L21,16.5 C21.8284,16.5 22.5,17.1716 22.5,18 C22.5,18.7796706 21.9050879,19.4204457 21.1444558,19.4931332 L21,19.5 L19.5,19.5 L19.5,21 C19.5,21.8284 18.8284,22.5 18,22.5 C17.2203294,22.5 16.5795543,21.9050879 16.5068668,21.1444558 L16.5,21 L16.5,7.5 L9.5,7.5 L9.5,4.5 L17,4.5 Z M6,1.5 C6.82843,1.5 7.5,2.17157 7.5,3 L7.5,16.5 L14.5,16.5 L14.5,19.5 L7,19.5 C5.61929,19.5 4.5,18.3807 4.5,17 L4.5,7.5 L3,7.5 C2.17157,7.5 1.5,6.82843 1.5,6 C1.5,5.17157 2.17157,4.5 3,4.5 L4.5,4.5 L4.5,3 C4.5,2.17157 5.17157,1.5 6,1.5 Z"/>
+  </g>
+</svg>

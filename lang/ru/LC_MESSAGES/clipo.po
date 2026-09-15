@@ -29,6 +29,30 @@ msgstr "Удалить"
 msgid "Export as GIF"
 msgstr "Экспортировать в GIF"
 
+msgid "Uploading…"
+msgstr "Загрузка…"
+
+msgid "Upload failed: {}"
+msgstr "Не удалось загрузить: {}"
+
+msgid "GIF saved"
+msgstr "GIF сохранён"
+
+msgid "GIF failed: {}"
+msgstr "Не удалось создать GIF: {}"
+
+msgid "Disconnected."
+msgstr "Отключено."
+
+msgid "Fill every field to enable upload."
+msgstr "Заполните все поля, чтобы включить загрузку."
+
+msgid "Testing…"
+msgstr "Тестирование…"
+
+msgid "Failed: {}"
+msgstr "Ошибка: {}"
+
 msgid "Minimize"
 msgstr "Свернуть"
 
@@ -185,6 +209,9 @@ msgstr "Текст не найден"
 msgid "The image doesn't contain any recognizable characters."
 msgstr "Изображение не содержит распознаваемых символов."
 
+msgid "{} words · {} chars"
+msgstr "{} слов · {} символов"
+
 msgid "Copied"
 msgstr "Скопировано"
 
@@ -212,8 +239,14 @@ msgstr "Остановить"
 msgid "In conflict"
 msgstr "Конфликт"
 
+msgid "Windows has it"
+msgstr "Её занял Windows"
+
 msgid "Active"
 msgstr "Активно"
+
+msgid "Take it back"
+msgstr "Вернуть себе"
 
 msgid "Press keys…"
 msgstr "Нажмите клавиши…"
@@ -260,17 +293,14 @@ msgstr "Clipo находится в области уведомлений. Ес�
 msgid "Open images with Clipo"
 msgstr "Открывать изображения в Clipo"
 
+msgid "Add Clipo to the \"Open with\" menu for images"
+msgstr "Добавить Clipo в меню «Открыть с помощью» для изображений"
+
 msgid "Tray icon left-click"
 msgstr "Левый клик по значку"
 
 msgid "What a left-click on the tray icon does. Right-click always opens the menu."
 msgstr "Что делает левый клик по значку в трее. Правый клик всегда открывает меню."
-
-msgid "Area"
-msgstr "Область"
-
-msgid "Fullscreen"
-msgstr "Весь экран"
 
 msgid "Menu"
 msgstr "Меню"
@@ -288,13 +318,19 @@ msgid "Show magnifier when selecting a region"
 msgstr "Показывать лупу при выборе области"
 
 msgid "A 4× zoom under the cursor with the live width × height, for pixel-precise selections."
-msgstr "Отображает увеличение пикселей под курсором в 4× и текущую ширину × высоту под ним при перетаскивании. Полезно для точного выбора по пикселям; по умолчанию выключено."
+msgstr "4× увеличение под курсором с текущими шириной × высотой — для точного выделения."
 
 msgid "Auto-dismiss the capture panel"
 msgstr "Автоматически закрывать панель захвата"
 
 msgid "How long the post-capture panel stays before hiding."
 msgstr "Сколько панель после захвата остаётся перед скрытием."
+
+msgid "Copy to clipboard"
+msgstr "Копировать в буфер обмена"
+
+msgid "Copy every capture automatically"
+msgstr "Автоматически копировать каждый снимок"
 
 msgid "Captures folder"
 msgstr "Папка снимков"
@@ -309,7 +345,7 @@ msgid "Screenshot format"
 msgstr "Формат скриншота"
 
 msgid "PNG is lossless (larger); JPEG is smaller but lossy. Recordings are always MP4."
-msgstr "PNG сохраняет каждый пиксель (без потерь, файлы больше). JPEG меньше, но с потерями — годится для обмена, хуже для снимков с текстом. Записи всегда в MP4."
+msgstr "PNG — без потерь (больше); JPEG — меньше, но с потерями. Записи всегда в MP4."
 
 msgid "Cloud upload"
 msgstr "Загрузка в облако"
@@ -330,7 +366,7 @@ msgid "Capture microphone"
 msgstr "Записывать микрофон"
 
 msgid "Also records your microphone, mixed with system audio into one track."
-msgstr "Также записывает микрофон по умолчанию. Если включён и системный звук, две дорожки сводятся в одну (ffmpeg при остановке, без нагрузки во время записи)."
+msgstr "Записывает и микрофон, смешивая его со звуком системы в одну дорожку."
 
 msgid "Recording frame rate"
 msgstr "Частота кадров записи"
@@ -354,7 +390,13 @@ msgid "Show mouse clicks"
 msgstr "Показывать клики мыши"
 
 msgid "Marks each click with a brief ring while recording — handy for demos."
-msgstr "Рисует короткое расширяющееся кольцо при каждом клике во время записи. Полезно для обучающих и демонстрационных видео; отключите для обычной записи."
+msgstr "Отмечает каждый клик коротким кольцом при записи — удобно для демонстраций."
+
+msgid "Software encoder (compatibility)"
+msgstr "Программный кодировщик (совместимость)"
+
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "Использует CPU, если кодировщик GPU нестабилен; включается сам после сбоя."
 
 msgid "Global — click a shortcut to rebind it."
 msgstr "Глобально — нажмите на сочетание, чтобы переназначить."
@@ -362,17 +404,14 @@ msgstr "Глобально — нажмите на сочетание, чтоб�
 msgid "Restore defaults"
 msgstr "Восстановить по умолчанию"
 
-msgid "Capture region"
-msgstr "Снимок области"
+msgid "All-in-one menu"
+msgstr "Главное меню"
 
 msgid "Capture fullscreen"
 msgstr "Снимок всего экрана"
 
 msgid "Capture window"
 msgstr "Снимок окна"
-
-msgid "All-in-one menu"
-msgstr "Главное меню"
 
 msgid "Extract text (OCR)"
 msgstr "Извлечь текст (OCR)"
@@ -392,90 +431,8 @@ msgstr "Нативные снимки экрана и запись экрана 
 msgid "Updates"
 msgstr "Обновления"
 
-msgid "Check whether a newer version is available."
-msgstr "Проверить наличие новой версии."
-
-msgid "Installing…"
-msgstr "Установка…"
-
-msgid "Update now"
-msgstr "Обновить"
-
 msgid "Checking…"
 msgstr "Проверка…"
-
-msgid "Check for updates"
-msgstr "Проверить обновления"
-
-msgid "Diagnostic"
-msgstr "Диагностика"
-
-msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
-msgstr "Копирует блок с версиями в буфер обмена. Вставьте в отчёт об ошибке для точной воспроизводимости."
-
-msgid "Copy info"
-msgstr "Копировать сведения"
-
-msgid "Reset settings"
-msgstr "Сбросить настройки"
-
-msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
-msgstr "Возвращает все настройки (включая пользовательские сочетания) к заводскому состоянию. Сохранённые снимки не затрагиваются."
-
-msgid "Click to confirm"
-msgstr "Нажмите для подтверждения"
-
-msgid "Capture with timer"
-msgstr "Снимок с таймером"
-
-msgid "Record fullscreen"
-msgstr "Запись всего экрана"
-
-msgid "Record region…"
-msgstr "Запись области…"
-
-msgid "Pause recording"
-msgstr "Приостановить запись"
-
-msgid "Resume recording"
-msgstr "Возобновить запись"
-
-msgid "Discard recording"
-msgstr "Отменить запись"
-
-msgid "Unmute system audio"
-msgstr "Включить системный звук"
-
-msgid "Unmute microphone"
-msgstr "Включить микрофон"
-
-msgid "History…"
-msgstr "Журнал…"
-
-msgid "Open captures folder"
-msgstr "Открыть папку снимков"
-
-msgid "Settings…"
-msgstr "Настройки…"
-
-msgid "Quit Clipo"
-msgstr "Выйти из Clipo"
-
-msgid "Video preview isn't supported here yet."
-msgstr "Предпросмотр видео здесь пока не поддерживается."
-
-msgid "Open externally"
-msgstr "Открыть во внешней программе"
-
-msgid "Previous"
-msgstr "Предыдущий"
-
-msgid "Next"
-msgstr "Следующий"
-
-msgid "No capturable windows"
-msgstr "Нет окон для захвата"
-
 
 msgid "You're on the latest version."
 msgstr "У вас последняя версия."
@@ -492,14 +449,35 @@ msgstr "Загрузка обновления…"
 msgid "Update failed: {}"
 msgstr "Не удалось обновить: {}"
 
-msgid "Add Clipo to the \"Open with\" menu for images"
-msgstr "Добавить Clipo в меню «Открыть с помощью» для изображений"
+msgid "Check whether a newer version is available."
+msgstr "Проверить наличие новой версии."
 
-msgid "Copy to clipboard"
-msgstr "Копировать в буфер обмена"
+msgid "Installing…"
+msgstr "Установка…"
 
-msgid "Copy every capture automatically"
-msgstr "Автоматически копировать каждый снимок"
+msgid "Update now"
+msgstr "Обновить"
+
+msgid "Check for updates"
+msgstr "Проверить обновления"
+
+msgid "Diagnostic"
+msgstr "Диагностика"
+
+msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
+msgstr "Копирует блок с версиями в буфер обмена. Вставьте в отчёт об ошибке для точной воспроизводимости."
+
+msgid "Copied!"
+msgstr "Скопировано!"
+
+msgid "Copy info"
+msgstr "Копировать сведения"
+
+msgid "Reset settings"
+msgstr "Сбросить настройки"
+
+msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
+msgstr "Возвращает все настройки (включая пользовательские сочетания) к заводскому состоянию. Сохранённые снимки не затрагиваются."
 
 msgid "Online save"
 msgstr "Сохранение онлайн"
@@ -546,59 +524,66 @@ msgstr "Отключить"
 msgid "Save & test"
 msgstr "Сохранить и проверить"
 
-msgid "Uploading…"
-msgstr "Загрузка…"
-
-msgid "Upload failed: {}"
-msgstr "Не удалось загрузить: {}"
-
-msgid "GIF saved"
-msgstr "GIF сохранён"
-
-msgid "GIF failed: {}"
-msgstr "Не удалось создать GIF: {}"
-
-msgid "Disconnected."
-msgstr "Отключено."
-
-msgid "Fill every field to enable upload."
-msgstr "Заполните все поля, чтобы включить загрузку."
-
-msgid "Testing…"
-msgstr "Проверка…"
-
-msgid "Failed: {}"
-msgstr "Ошибка: {}"
-
-msgid "{} words · {} chars"
-msgstr "{} слов · {} символов"
-
-msgid "Software encoder (compatibility)"
-msgstr "Программный кодировщик (совместимость)"
-
-msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
-msgstr "Использует CPU, если кодировщик GPU нестабилен; включается сам после сбоя."
-
-msgid "Record"
-msgstr "Запись"
-
-msgid "Copied!"
-msgstr "Скопировано!"
-
 msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
 msgstr "Все сочетания клавиш вернутся к значениям по умолчанию. Остальные настройки не изменятся."
+
+msgid "Capture with timer"
+msgstr "Снимок с таймером"
+
+msgid "Record fullscreen"
+msgstr "Запись всего экрана"
+
+msgid "Record region…"
+msgstr "Запись области…"
+
+msgid "Pause recording"
+msgstr "Приостановить запись"
+
+msgid "Resume recording"
+msgstr "Возобновить запись"
+
+msgid "Discard recording"
+msgstr "Отменить запись"
+
+msgid "Unmute system audio"
+msgstr "Включить системный звук"
+
+msgid "Unmute microphone"
+msgstr "Включить микрофон"
+
+msgid "History…"
+msgstr "Журнал…"
+
+msgid "Open captures folder"
+msgstr "Открыть папку снимков"
+
+msgid "Settings…"
+msgstr "Настройки…"
+
+msgid "Quit Clipo"
+msgstr "Выйти из Clipo"
+
+msgid "Video preview isn't supported here yet."
+msgstr "Предпросмотр видео здесь пока не поддерживается."
+
+msgid "Open externally"
+msgstr "Открыть во внешней программе"
 
 msgid "Zoom out"
 msgstr "Уменьшить"
 
-msgid "Zoom in"
-msgstr "Увеличить"
-
 msgid "Fit to window"
 msgstr "Вписать в окно"
 
-msgid "Windows has it"
-msgstr "Её занял Windows"
+msgid "Zoom in"
+msgstr "Увеличить"
 
-msgid "Take it back"
-msgstr "Вернуть себе"
+msgid "Previous"
+msgstr "Предыдущий"
+
+msgid "Next"
+msgstr "Следующий"
+
+msgid "No capturable windows"
+msgstr "Нет окон для захвата"
+

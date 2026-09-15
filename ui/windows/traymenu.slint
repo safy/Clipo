@@ -89,7 +89,7 @@ export component TrayMenuWindow inherits Window {
             // ── Idle: capture + record actions ──
             if !root.recording: VerticalLayout {
                 spacing: 1px;
-                TrayItem { icon: Icons.crop; label: @tr("Capture region"); shortcut: root.sc-region; clicked => { root.pick("region"); } }
+                TrayItem { icon: Icons.crop; label: @tr("Capture area"); shortcut: root.sc-region; clicked => { root.pick("region"); } }
                 TrayItem { icon: Icons.monitor; label: @tr("Capture fullscreen"); shortcut: root.sc-fullscreen; clicked => { root.pick("fullscreen"); } }
                 TrayItem { icon: Icons.app-window; label: @tr("Capture window"); shortcut: root.sc-window; clicked => { root.pick("window"); } }
                 TrayItem { icon: Icons.timer; label: @tr("Capture with timer"); clicked => { root.pick("timer"); } }

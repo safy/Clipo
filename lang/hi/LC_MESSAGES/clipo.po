@@ -29,6 +29,30 @@ msgstr "हटाएँ"
 msgid "Export as GIF"
 msgstr "GIF के रूप में निर्यात करें"
 
+msgid "Uploading…"
+msgstr "अपलोड हो रहा है…"
+
+msgid "Upload failed: {}"
+msgstr "अपलोड विफल: {}"
+
+msgid "GIF saved"
+msgstr "GIF सहेजा गया"
+
+msgid "GIF failed: {}"
+msgstr "GIF विफल: {}"
+
+msgid "Disconnected."
+msgstr "डिस्कनेक्ट किया गया।"
+
+msgid "Fill every field to enable upload."
+msgstr "अपलोड सक्षम करने के लिए सभी फ़ील्ड भरें।"
+
+msgid "Testing…"
+msgstr "परीक्षण हो रहा है…"
+
+msgid "Failed: {}"
+msgstr "विफल: {}"
+
 msgid "Minimize"
 msgstr "न्यूनतम करें"
 
@@ -185,6 +209,9 @@ msgstr "कोई टेक्स्ट नहीं मिला"
 msgid "The image doesn't contain any recognizable characters."
 msgstr "छवि में कोई पहचाने जा सकने वाले अक्षर नहीं हैं।"
 
+msgid "{} words · {} chars"
+msgstr "{} शब्द · {} वर्ण"
+
 msgid "Copied"
 msgstr "कॉपी किया गया"
 
@@ -204,7 +231,7 @@ msgid "Restart"
 msgstr "पुनः आरंभ करें"
 
 msgid "Discard"
-msgstr "हटाएँ"
+msgstr "खारिज करें"
 
 msgid "Stop"
 msgstr "रोकें"
@@ -212,8 +239,14 @@ msgstr "रोकें"
 msgid "In conflict"
 msgstr "टकराव"
 
+msgid "Windows has it"
+msgstr "विंडोज़ इसे ले रहा है"
+
 msgid "Active"
 msgstr "सक्रिय"
+
+msgid "Take it back"
+msgstr "वापस लें"
 
 msgid "Press keys…"
 msgstr "कुंजियाँ दबाएँ…"
@@ -260,17 +293,14 @@ msgstr "Clipo सिस्टम ट्रे में रहता है। �
 msgid "Open images with Clipo"
 msgstr "Clipo से छवियाँ खोलें"
 
+msgid "Add Clipo to the \"Open with\" menu for images"
+msgstr "छवियों के लिए \"इसके साथ खोलें\" मेनू में Clipo जोड़ें"
+
 msgid "Tray icon left-click"
 msgstr "ट्रे आइकन पर बायाँ क्लिक"
 
 msgid "What a left-click on the tray icon does. Right-click always opens the menu."
 msgstr "ट्रे आइकन पर बायाँ क्लिक क्या करता है। दायाँ क्लिक हमेशा मेनू खोलता है।"
-
-msgid "Area"
-msgstr "क्षेत्र"
-
-msgid "Fullscreen"
-msgstr "पूर्ण स्क्रीन"
 
 msgid "Menu"
 msgstr "मेन्यू"
@@ -288,13 +318,19 @@ msgid "Show magnifier when selecting a region"
 msgstr "क्षेत्र चयन के दौरान मैग्निफायर दिखाएँ"
 
 msgid "A 4× zoom under the cursor with the live width × height, for pixel-precise selections."
-msgstr "खींचते समय कर्सर के नीचे के पिक्सेल का 4× ज़ूम और उसके नीचे वर्तमान चौड़ाई × ऊँचाई दिखाता है। पिक्सेल-सटीक चयन के लिए उपयोगी; ओवरले को साफ रखने के लिए डिफ़ॉल्ट रूप से बंद।"
+msgstr "कर्सर के नीचे 4× ज़ूम, साथ में मौजूदा चौड़ाई × ऊँचाई — पिक्सेल-सटीक चयन के लिए।"
 
 msgid "Auto-dismiss the capture panel"
 msgstr "कैप्चर पैनल स्वतः खारिज करें"
 
 msgid "How long the post-capture panel stays before hiding."
 msgstr "कैप्चर के बाद पैनल छिपने से पहले कितनी देर रहता है।"
+
+msgid "Copy to clipboard"
+msgstr "क्लिपबोर्ड पर कॉपी करें"
+
+msgid "Copy every capture automatically"
+msgstr "हर कैप्चर अपने आप कॉपी करें"
 
 msgid "Captures folder"
 msgstr "कैप्चर फ़ोल्डर"
@@ -309,7 +345,7 @@ msgid "Screenshot format"
 msgstr "स्क्रीनशॉट प्रारूप"
 
 msgid "PNG is lossless (larger); JPEG is smaller but lossy. Recordings are always MP4."
-msgstr "PNG हर पिक्सेल रखता है (बिना हानि, बड़ी फ़ाइलें)। JPEG छोटा पर हानिकर है — साझा करने के लिए ठीक, ज़्यादा टेक्स्ट वाले शॉट्स के लिए कम। रिकॉर्डिंग हमेशा MP4 होती है।"
+msgstr "PNG बिना हानि का है (बड़ी फ़ाइलें); JPEG छोटा पर हानिकर। रिकॉर्डिंग हमेशा MP4 होती है।"
 
 msgid "Cloud upload"
 msgstr "क्लाउड अपलोड"
@@ -330,7 +366,7 @@ msgid "Capture microphone"
 msgstr "माइक्रोफ़ोन कैप्चर करें"
 
 msgid "Also records your microphone, mixed with system audio into one track."
-msgstr "डिफ़ॉल्ट माइक्रोफ़ोन भी रिकॉर्ड करता है। सिस्टम ऑडियो भी चालू होने पर, दोनों ट्रैक एक में मिला दिए जाते हैं (रोकने पर ffmpeg द्वारा मिक्स, रिकॉर्डिंग के दौरान कोई लागत नहीं)।"
+msgstr "आपका माइक्रोफ़ोन भी रिकॉर्ड करता है, सिस्टम ऑडियो के साथ एक ही ट्रैक में मिलाकर।"
 
 msgid "Recording frame rate"
 msgstr "रिकॉर्डिंग फ़्रेम दर"
@@ -354,7 +390,13 @@ msgid "Show mouse clicks"
 msgstr "माउस क्लिक दिखाएँ"
 
 msgid "Marks each click with a brief ring while recording — handy for demos."
-msgstr "रिकॉर्डिंग के दौरान हर क्लिक पर एक छोटा फैलता हुआ रिंग बनाता है। ट्यूटोरियल और डेमो वीडियो के लिए उपयोगी; सामान्य स्क्रीन रिकॉर्डिंग के लिए बंद रखें।"
+msgstr "रिकॉर्डिंग के दौरान हर क्लिक पर एक छोटा रिंग दिखाता है — डेमो के लिए उपयोगी।"
+
+msgid "Software encoder (compatibility)"
+msgstr "सॉफ़्टवेयर एन्कोडर (संगतता)"
+
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "GPU एन्कोडर अस्थिर होने पर CPU का उपयोग; क्रैश के बाद स्वतः चालू।"
 
 msgid "Global — click a shortcut to rebind it."
 msgstr "ग्लोबल — पुनः असाइन करने के लिए शॉर्टकट पर क्लिक करें।"
@@ -362,17 +404,14 @@ msgstr "ग्लोबल — पुनः असाइन करने के 
 msgid "Restore defaults"
 msgstr "डिफ़ॉल्ट पुनर्स्थापित करें"
 
-msgid "Capture region"
-msgstr "क्षेत्र कैप्चर करें"
+msgid "All-in-one menu"
+msgstr "ऑल-इन-वन मेनू"
 
 msgid "Capture fullscreen"
 msgstr "पूर्ण स्क्रीन कैप्चर करें"
 
 msgid "Capture window"
 msgstr "विंडो कैप्चर करें"
-
-msgid "All-in-one menu"
-msgstr "ऑल-इन-वन मेनू"
 
 msgid "Extract text (OCR)"
 msgstr "टेक्स्ट निकालें (OCR)"
@@ -392,90 +431,8 @@ msgstr "Windows के लिए नेटिव स्क्रीनशॉट 
 msgid "Updates"
 msgstr "अपडेट"
 
-msgid "Check whether a newer version is available."
-msgstr "जांचें कि कोई नया संस्करण उपलब्ध है या नहीं।"
-
-msgid "Installing…"
-msgstr "इंस्टॉल हो रहा है…"
-
-msgid "Update now"
-msgstr "अभी अपडेट करें"
-
 msgid "Checking…"
 msgstr "जाँच हो रही है…"
-
-msgid "Check for updates"
-msgstr "अपडेट जांचें"
-
-msgid "Diagnostic"
-msgstr "निदान"
-
-msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
-msgstr "वर्शन ब्लॉक को क्लिपबोर्ड पर कॉपी करता है। सटीक पुनरुत्पादन के लिए बग रिपोर्ट में पेस्ट करें।"
-
-msgid "Copy info"
-msgstr "जानकारी कॉपी करें"
-
-msgid "Reset settings"
-msgstr "सेटिंग्स रीसेट करें"
-
-msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
-msgstr "सभी प्राथमिकताओं (कस्टम शॉर्टकट सहित) को फ़ैक्टरी स्थिति पर लौटाता है। सहेजे गए कैप्चर पर असर नहीं पड़ता।"
-
-msgid "Click to confirm"
-msgstr "पुष्टि के लिए क्लिक करें"
-
-msgid "Capture with timer"
-msgstr "टाइमर के साथ कैप्चर"
-
-msgid "Record fullscreen"
-msgstr "पूर्ण स्क्रीन रिकॉर्ड करें"
-
-msgid "Record region…"
-msgstr "क्षेत्र रिकॉर्ड करें…"
-
-msgid "Pause recording"
-msgstr "रिकॉर्डिंग रोकें (पॉज़)"
-
-msgid "Resume recording"
-msgstr "रिकॉर्डिंग फिर से शुरू करें"
-
-msgid "Discard recording"
-msgstr "रिकॉर्डिंग हटाएँ"
-
-msgid "Unmute system audio"
-msgstr "सिस्टम ऑडियो अनम्यूट करें"
-
-msgid "Unmute microphone"
-msgstr "माइक्रोफ़ोन अनम्यूट करें"
-
-msgid "History…"
-msgstr "इतिहास…"
-
-msgid "Open captures folder"
-msgstr "कैप्चर फ़ोल्डर खोलें"
-
-msgid "Settings…"
-msgstr "सेटिंग्स…"
-
-msgid "Quit Clipo"
-msgstr "Clipo से बाहर निकलें"
-
-msgid "Video preview isn't supported here yet."
-msgstr "वीडियो पूर्वावलोकन यहाँ अभी समर्थित नहीं है।"
-
-msgid "Open externally"
-msgstr "बाहरी रूप से खोलें"
-
-msgid "Previous"
-msgstr "पिछला"
-
-msgid "Next"
-msgstr "अगला"
-
-msgid "No capturable windows"
-msgstr "कोई कैप्चर करने योग्य विंडो नहीं"
-
 
 msgid "You're on the latest version."
 msgstr "आप नवीनतम संस्करण पर हैं।"
@@ -492,14 +449,35 @@ msgstr "अपडेट डाउनलोड हो रहा है…"
 msgid "Update failed: {}"
 msgstr "अपडेट विफल: {}"
 
-msgid "Add Clipo to the \"Open with\" menu for images"
-msgstr "छवियों के लिए \"इसके साथ खोलें\" मेनू में Clipo जोड़ें"
+msgid "Check whether a newer version is available."
+msgstr "जांचें कि कोई नया संस्करण उपलब्ध है या नहीं।"
 
-msgid "Copy to clipboard"
-msgstr "क्लिपबोर्ड पर कॉपी करें"
+msgid "Installing…"
+msgstr "इंस्टॉल हो रहा है…"
 
-msgid "Copy every capture automatically"
-msgstr "हर कैप्चर अपने आप कॉपी करें"
+msgid "Update now"
+msgstr "अभी अपडेट करें"
+
+msgid "Check for updates"
+msgstr "अपडेट जांचें"
+
+msgid "Diagnostic"
+msgstr "निदान"
+
+msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
+msgstr "वर्शन ब्लॉक को क्लिपबोर्ड पर कॉपी करता है। सटीक पुनरुत्पादन के लिए बग रिपोर्ट में पेस्ट करें।"
+
+msgid "Copied!"
+msgstr "कॉपी किया गया!"
+
+msgid "Copy info"
+msgstr "जानकारी कॉपी करें"
+
+msgid "Reset settings"
+msgstr "सेटिंग्स रीसेट करें"
+
+msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
+msgstr "सभी प्राथमिकताओं (कस्टम शॉर्टकट सहित) को फ़ैक्टरी स्थिति पर लौटाता है। सहेजे गए कैप्चर पर असर नहीं पड़ता।"
 
 msgid "Online save"
 msgstr "ऑनलाइन सहेजें"
@@ -546,59 +524,66 @@ msgstr "डिस्कनेक्ट करें"
 msgid "Save & test"
 msgstr "सहेजें और परखें"
 
-msgid "Uploading…"
-msgstr "अपलोड हो रहा है…"
-
-msgid "Upload failed: {}"
-msgstr "अपलोड विफल: {}"
-
-msgid "GIF saved"
-msgstr "GIF सहेजा गया"
-
-msgid "GIF failed: {}"
-msgstr "GIF विफल: {}"
-
-msgid "Disconnected."
-msgstr "डिस्कनेक्ट किया गया।"
-
-msgid "Fill every field to enable upload."
-msgstr "अपलोड सक्षम करने के लिए सभी फ़ील्ड भरें।"
-
-msgid "Testing…"
-msgstr "परीक्षण हो रहा है…"
-
-msgid "Failed: {}"
-msgstr "विफल: {}"
-
-msgid "{} words · {} chars"
-msgstr "{} शब्द · {} वर्ण"
-
-msgid "Software encoder (compatibility)"
-msgstr "सॉफ़्टवेयर एन्कोडर (संगतता)"
-
-msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
-msgstr "GPU एन्कोडर अस्थिर होने पर CPU का उपयोग; क्रैश के बाद स्वतः चालू।"
-
-msgid "Record"
-msgstr "रिकॉर्ड"
-
-msgid "Copied!"
-msgstr "कॉपी किया गया!"
-
 msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
 msgstr "सभी शॉर्टकट अपने डिफ़ॉल्ट संयोजन पर लौट आएंगे। अन्य प्राथमिकताएँ अप्रभावित रहेंगी।"
+
+msgid "Capture with timer"
+msgstr "टाइमर के साथ कैप्चर"
+
+msgid "Record fullscreen"
+msgstr "पूर्ण स्क्रीन रिकॉर्ड करें"
+
+msgid "Record region…"
+msgstr "क्षेत्र रिकॉर्ड करें…"
+
+msgid "Pause recording"
+msgstr "रिकॉर्डिंग रोकें (पॉज़)"
+
+msgid "Resume recording"
+msgstr "रिकॉर्डिंग फिर से शुरू करें"
+
+msgid "Discard recording"
+msgstr "रिकॉर्डिंग हटाएँ"
+
+msgid "Unmute system audio"
+msgstr "सिस्टम ऑडियो अनम्यूट करें"
+
+msgid "Unmute microphone"
+msgstr "माइक्रोफ़ोन अनम्यूट करें"
+
+msgid "History…"
+msgstr "इतिहास…"
+
+msgid "Open captures folder"
+msgstr "कैप्चर फ़ोल्डर खोलें"
+
+msgid "Settings…"
+msgstr "सेटिंग्स…"
+
+msgid "Quit Clipo"
+msgstr "Clipo से बाहर निकलें"
+
+msgid "Video preview isn't supported here yet."
+msgstr "वीडियो पूर्वावलोकन यहाँ अभी समर्थित नहीं है।"
+
+msgid "Open externally"
+msgstr "बाहरी रूप से खोलें"
 
 msgid "Zoom out"
 msgstr "ज़ूम आउट"
 
-msgid "Zoom in"
-msgstr "ज़ूम इन"
-
 msgid "Fit to window"
 msgstr "विंडो में फ़िट करें"
 
-msgid "Windows has it"
-msgstr "विंडोज़ इसे ले रहा है"
+msgid "Zoom in"
+msgstr "ज़ूम इन"
 
-msgid "Take it back"
-msgstr "वापस लें"
+msgid "Previous"
+msgstr "पिछला"
+
+msgid "Next"
+msgstr "अगला"
+
+msgid "No capturable windows"
+msgstr "कोई कैप्चर करने योग्य विंडो नहीं"
+

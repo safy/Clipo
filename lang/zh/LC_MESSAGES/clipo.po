@@ -29,6 +29,30 @@ msgstr "删除"
 msgid "Export as GIF"
 msgstr "导出为 GIF"
 
+msgid "Uploading…"
+msgstr "正在上传…"
+
+msgid "Upload failed: {}"
+msgstr "上传失败：{}"
+
+msgid "GIF saved"
+msgstr "已保存 GIF"
+
+msgid "GIF failed: {}"
+msgstr "GIF 失败：{}"
+
+msgid "Disconnected."
+msgstr "已断开连接。"
+
+msgid "Fill every field to enable upload."
+msgstr "填写所有字段以启用上传。"
+
+msgid "Testing…"
+msgstr "正在测试…"
+
+msgid "Failed: {}"
+msgstr "失败：{}"
+
 msgid "Minimize"
 msgstr "最小化"
 
@@ -185,6 +209,9 @@ msgstr "未找到文字"
 msgid "The image doesn't contain any recognizable characters."
 msgstr "图像不包含任何可识别的字符。"
 
+msgid "{} words · {} chars"
+msgstr "{} 个词 · {} 个字符"
+
 msgid "Copied"
 msgstr "已复制"
 
@@ -212,8 +239,14 @@ msgstr "停止"
 msgid "In conflict"
 msgstr "冲突"
 
+msgid "Windows has it"
+msgstr "Windows 占用中"
+
 msgid "Active"
 msgstr "已启用"
+
+msgid "Take it back"
+msgstr "收回按键"
 
 msgid "Press keys…"
 msgstr "按下按键…"
@@ -260,17 +293,14 @@ msgstr "Clipo 驻留在系统托盘中。启用后，登录时自动启动。"
 msgid "Open images with Clipo"
 msgstr "用 Clipo 打开图片"
 
+msgid "Add Clipo to the \"Open with\" menu for images"
+msgstr "将 Clipo 添加到图片的“打开方式”菜单"
+
 msgid "Tray icon left-click"
 msgstr "托盘图标左键单击"
 
 msgid "What a left-click on the tray icon does. Right-click always opens the menu."
 msgstr "左键单击托盘图标时执行的操作。右键单击始终打开菜单。"
-
-msgid "Area"
-msgstr "区域"
-
-msgid "Fullscreen"
-msgstr "全屏"
 
 msgid "Menu"
 msgstr "菜单"
@@ -288,13 +318,19 @@ msgid "Show magnifier when selecting a region"
 msgstr "选择区域时显示放大镜"
 
 msgid "A 4× zoom under the cursor with the live width × height, for pixel-precise selections."
-msgstr "拖动时显示光标下像素的 4× 放大视图,并在下方显示当前宽度 × 高度。适合像素级精确选择；默认关闭以保持覆盖层简洁。"
+msgstr "在光标下方 4× 放大，并实时显示宽 × 高，便于像素级选择。"
 
 msgid "Auto-dismiss the capture panel"
 msgstr "自动关闭捕获面板"
 
 msgid "How long the post-capture panel stays before hiding."
 msgstr "捕获后面板在隐藏前停留的时间。"
+
+msgid "Copy to clipboard"
+msgstr "复制到剪贴板"
+
+msgid "Copy every capture automatically"
+msgstr "自动复制每次捕获"
 
 msgid "Captures folder"
 msgstr "截图文件夹"
@@ -309,7 +345,7 @@ msgid "Screenshot format"
 msgstr "截图格式"
 
 msgid "PNG is lossless (larger); JPEG is smaller but lossy. Recordings are always MP4."
-msgstr "PNG 保留每个像素（无损，文件较大）。JPEG 更小但有损——适合分享，不太适合文字较多的截图。录制始终为 MP4。"
+msgstr "PNG 无损（文件更大）；JPEG 更小但有损。录制始终为 MP4。"
 
 msgid "Cloud upload"
 msgstr "云上传"
@@ -318,7 +354,7 @@ msgid "Connected"
 msgstr "已连接"
 
 msgid "Set up"
-msgstr "设置"
+msgstr "配置"
 
 msgid "Capture system audio"
 msgstr "录制系统声音"
@@ -330,7 +366,7 @@ msgid "Capture microphone"
 msgstr "录制麦克风"
 
 msgid "Also records your microphone, mixed with system audio into one track."
-msgstr "同时录制默认麦克风。如果系统声音也已开启，两条轨道会合并为一条（停止时由 ffmpeg 混合，录制期间无开销）。"
+msgstr "同时录制麦克风，与系统声音混合为一条音轨。"
 
 msgid "Recording frame rate"
 msgstr "录制帧率"
@@ -354,7 +390,13 @@ msgid "Show mouse clicks"
 msgstr "显示鼠标点击"
 
 msgid "Marks each click with a brief ring while recording — handy for demos."
-msgstr "录制时每次点击都绘制一个短暂扩展的环。适用于教程和演示视频；常规录制时关闭。"
+msgstr "录制时为每次点击显示短暂的光环 — 适合演示。"
+
+msgid "Software encoder (compatibility)"
+msgstr "软件编码器（兼容）"
+
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "GPU 编码器不稳定时改用 CPU；崩溃后会自动开启。"
 
 msgid "Global — click a shortcut to rebind it."
 msgstr "全局 — 点击快捷键以重新绑定。"
@@ -362,17 +404,14 @@ msgstr "全局 — 点击快捷键以重新绑定。"
 msgid "Restore defaults"
 msgstr "恢复默认值"
 
-msgid "Capture region"
-msgstr "截取区域"
+msgid "All-in-one menu"
+msgstr "综合菜单"
 
 msgid "Capture fullscreen"
 msgstr "截取全屏"
 
 msgid "Capture window"
 msgstr "截取窗口"
-
-msgid "All-in-one menu"
-msgstr "综合菜单"
 
 msgid "Extract text (OCR)"
 msgstr "提取文字（OCR）"
@@ -392,90 +431,8 @@ msgstr "原生 Windows 截图与屏幕录制。"
 msgid "Updates"
 msgstr "更新"
 
-msgid "Check whether a newer version is available."
-msgstr "检查是否有更新版本。"
-
-msgid "Installing…"
-msgstr "正在安装…"
-
-msgid "Update now"
-msgstr "立即更新"
-
 msgid "Checking…"
 msgstr "正在检查…"
-
-msgid "Check for updates"
-msgstr "检查更新"
-
-msgid "Diagnostic"
-msgstr "诊断信息"
-
-msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
-msgstr "将版本信息块复制到剪贴板。粘贴到错误报告中以实现精确可复现性。"
-
-msgid "Copy info"
-msgstr "复制信息"
-
-msgid "Reset settings"
-msgstr "重置设置"
-
-msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
-msgstr "将所有偏好设置（包括自定义快捷键）恢复到出厂状态。不影响已保存的截图。"
-
-msgid "Click to confirm"
-msgstr "点击以确认"
-
-msgid "Capture with timer"
-msgstr "定时截图"
-
-msgid "Record fullscreen"
-msgstr "录制全屏"
-
-msgid "Record region…"
-msgstr "录制区域…"
-
-msgid "Pause recording"
-msgstr "暂停录制"
-
-msgid "Resume recording"
-msgstr "继续录制"
-
-msgid "Discard recording"
-msgstr "丢弃录制"
-
-msgid "Unmute system audio"
-msgstr "取消系统声音静音"
-
-msgid "Unmute microphone"
-msgstr "取消麦克风静音"
-
-msgid "History…"
-msgstr "历史记录…"
-
-msgid "Open captures folder"
-msgstr "打开截图文件夹"
-
-msgid "Settings…"
-msgstr "设置…"
-
-msgid "Quit Clipo"
-msgstr "退出 Clipo"
-
-msgid "Video preview isn't supported here yet."
-msgstr "此处暂不支持视频预览。"
-
-msgid "Open externally"
-msgstr "用外部程序打开"
-
-msgid "Previous"
-msgstr "上一张"
-
-msgid "Next"
-msgstr "下一张"
-
-msgid "No capturable windows"
-msgstr "没有可截取的窗口"
-
 
 msgid "You're on the latest version."
 msgstr "已是最新版本。"
@@ -492,14 +449,35 @@ msgstr "正在下载更新…"
 msgid "Update failed: {}"
 msgstr "更新失败：{}"
 
-msgid "Add Clipo to the \"Open with\" menu for images"
-msgstr "将 Clipo 添加到图片的“打开方式”菜单"
+msgid "Check whether a newer version is available."
+msgstr "检查是否有更新版本。"
 
-msgid "Copy to clipboard"
-msgstr "复制到剪贴板"
+msgid "Installing…"
+msgstr "正在安装…"
 
-msgid "Copy every capture automatically"
-msgstr "自动复制每次捕获"
+msgid "Update now"
+msgstr "立即更新"
+
+msgid "Check for updates"
+msgstr "检查更新"
+
+msgid "Diagnostic"
+msgstr "诊断信息"
+
+msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
+msgstr "将版本信息块复制到剪贴板。粘贴到错误报告中以实现精确可复现性。"
+
+msgid "Copied!"
+msgstr "已复制！"
+
+msgid "Copy info"
+msgstr "复制信息"
+
+msgid "Reset settings"
+msgstr "重置设置"
+
+msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
+msgstr "将所有偏好设置（包括自定义快捷键）恢复到出厂状态。不影响已保存的截图。"
 
 msgid "Online save"
 msgstr "在线保存"
@@ -546,59 +524,66 @@ msgstr "断开连接"
 msgid "Save & test"
 msgstr "保存并测试"
 
-msgid "Uploading…"
-msgstr "正在上传…"
-
-msgid "Upload failed: {}"
-msgstr "上传失败：{}"
-
-msgid "GIF saved"
-msgstr "已保存 GIF"
-
-msgid "GIF failed: {}"
-msgstr "GIF 失败：{}"
-
-msgid "Disconnected."
-msgstr "已断开连接。"
-
-msgid "Fill every field to enable upload."
-msgstr "填写所有字段以启用上传。"
-
-msgid "Testing…"
-msgstr "正在测试…"
-
-msgid "Failed: {}"
-msgstr "失败：{}"
-
-msgid "{} words · {} chars"
-msgstr "{} 个词 · {} 个字符"
-
-msgid "Software encoder (compatibility)"
-msgstr "软件编码器（兼容）"
-
-msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
-msgstr "GPU 编码器不稳定时改用 CPU；崩溃后会自动开启。"
-
-msgid "Record"
-msgstr "录制"
-
-msgid "Copied!"
-msgstr "已复制！"
-
 msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
 msgstr "所有快捷键将恢复为默认组合。其他偏好设置不受影响。"
+
+msgid "Capture with timer"
+msgstr "定时截图"
+
+msgid "Record fullscreen"
+msgstr "录制全屏"
+
+msgid "Record region…"
+msgstr "录制区域…"
+
+msgid "Pause recording"
+msgstr "暂停录制"
+
+msgid "Resume recording"
+msgstr "继续录制"
+
+msgid "Discard recording"
+msgstr "丢弃录制"
+
+msgid "Unmute system audio"
+msgstr "取消系统声音静音"
+
+msgid "Unmute microphone"
+msgstr "取消麦克风静音"
+
+msgid "History…"
+msgstr "历史记录…"
+
+msgid "Open captures folder"
+msgstr "打开截图文件夹"
+
+msgid "Settings…"
+msgstr "设置…"
+
+msgid "Quit Clipo"
+msgstr "退出 Clipo"
+
+msgid "Video preview isn't supported here yet."
+msgstr "此处暂不支持视频预览。"
+
+msgid "Open externally"
+msgstr "用外部程序打开"
 
 msgid "Zoom out"
 msgstr "缩小"
 
-msgid "Zoom in"
-msgstr "放大"
-
 msgid "Fit to window"
 msgstr "适应窗口"
 
-msgid "Windows has it"
-msgstr "Windows 占用中"
+msgid "Zoom in"
+msgstr "放大"
 
-msgid "Take it back"
-msgstr "收回按键"
+msgid "Previous"
+msgstr "上一张"
+
+msgid "Next"
+msgstr "下一张"
+
+msgid "No capturable windows"
+msgstr "没有可截取的窗口"
+

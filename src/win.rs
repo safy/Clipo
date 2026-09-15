@@ -14,13 +14,14 @@ use windows::Win32::Graphics::Gdi::{
     MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
     CalculatePopupWindowPosition, GetSystemMetrics, GetWindowRect, IsIconic, IsWindowVisible,
     LoadImageW, SetClassLongPtrW, SetForegroundWindow, SetWindowPos, ShowWindow, GCLP_HICON,
     GCLP_HICONSM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED,
     SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER,
-    SWP_SHOWWINDOW, SW_RESTORE, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_WORKAREA,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_RESTORE, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_WORKAREA,
+    USER_DEFAULT_SCREEN_DPI,
 };
 
 /// The HWND behind a Slint window, via the raw-window-handle bridge. None until
@@ -65,13 +66,16 @@ fn ensure_app_icon(hwnd: HWND) {
     }
 }
 
-/// Normalise a freshly-shown window: install the app icon (first show only) and
-/// kill the DWM show/hide fade. Without the latter the fade-out is still
-/// mid-animation when we grab the screen and the window bleeds into the shot
-/// (semi-transparent ghost). Every show path runs through here.
-pub fn disable_dwm_transitions(win: &slint::Window) {
+/// Normalise a window on its way on or off the screen: install the app icon
+/// (first show only), kill the DWM show/hide fade, and bring the scale Slint
+/// holds up to the one the display is actually at. Without the fade off, the
+/// fade-out is still mid-animation when we grab the screen and the window
+/// bleeds into the shot (semi-transparent ghost). Every show path runs through
+/// here, which is what makes it the place for the scale check too.
+pub fn prepare_window(win: &slint::Window) {
     let Some(hwnd) = hwnd_of(win) else { return };
     ensure_app_icon(hwnd);
+    sync_scale(win, hwnd);
     let yes: BOOL = TRUE;
     // SAFETY: `hwnd` is valid (from hwnd_of); the attribute pointer is a live
     // BOOL of the size we pass.
@@ -107,28 +111,82 @@ fn monitor_info(hwnd: HWND, primary: bool) -> Option<MONITORINFO> {
     }
 }
 
-/// Move a (physical) pw×ph window to the centre of work area `a`, on top.
-fn center_in(hwnd: HWND, a: RECT, pw: i32, ph: i32) {
-    let x = a.left + (a.right - a.left - pw) / 2;
-    let y = a.top + (a.bottom - a.top - ph) / 2;
-    // SAFETY: `hwnd` is valid; SetWindowPos only moves the window.
-    unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOP), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+/// The window's scale, asked of Win32 rather than of Slint.
+///
+/// `slint::Window::scale_factor()` is the scale the window was last *told*
+/// about, and these windows spend their lives hidden in the tray: change the
+/// desktop's zoom while one is hidden and that number is a display scale out of
+/// date. Every placement below converts logical sizes to physical pixels, so a
+/// stale scale centres a 1000px window as though it were 667 — which is the
+/// whole of "the windows open in odd places after changing the zoom".
+///
+/// `GetDpiForWindow` reads the DPI the window is actually being drawn at, now.
+/// It is a field lookup on the HWND, called once per open — nothing per frame.
+fn scale_of(hwnd: HWND) -> f32 {
+    // SAFETY: `hwnd` is valid; GetDpiForWindow only reads from it. It returns 0
+    // for an invalid window, which is the one case worth a fallback.
+    let dpi = unsafe { GetDpiForWindow(hwnd) };
+    if dpi == 0 {
+        1.0
+    } else {
+        dpi as f32 / USER_DEFAULT_SCREEN_DPI as f32
     }
 }
 
-/// Gap between the top of the work area and the window, in logical px. Small:
-/// the window carries its own transparent shadow margin, so the visible chrome
-/// already starts further down than this.
-const TOP_GAP: f32 = 8.0;
+/// The scale to convert this window's logical coordinates by. See `scale_of`;
+/// Slint's own figure is the fallback for a window with no HWND yet.
+pub fn window_scale(win: &slint::Window) -> f32 {
+    hwnd_of(win).map_or_else(|| win.scale_factor(), scale_of)
+}
 
-/// Move a (physical) pw-wide window to the top-centre of work area `a`, on top.
-fn top_center_in(hwnd: HWND, a: RECT, pw: i32, gap: i32) {
-    let x = a.left + (a.right - a.left - pw) / 2;
-    // SAFETY: `hwnd` is valid; SetWindowPos only moves the window.
-    unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOP), x, a.top + gap, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+/// Hand Slint the scale the window is actually being drawn at, when it is
+/// holding a different one.
+///
+/// Slint learns about a scale change from winit, which learns about it from
+/// WM_DPICHANGED — a message a window hidden in the tray never receives. It
+/// then lays the window out at the old scale *and* resizes it by the ratio
+/// again, so at 200% → 125% the tray menu came back at 234x381 physical pixels
+/// carrying content drawn for 600x974: the same menu, clipped to a third of
+/// itself. Placement alone could not fix that; the size is Slint's to get right.
+fn sync_scale(win: &slint::Window, hwnd: HWND) {
+    let scale = scale_of(hwnd);
+    let held = win.scale_factor();
+    if (held - scale).abs() <= 1e-6 {
+        return;
     }
+    // The logical size, read while Slint still holds the old scale — this is the
+    // only moment it can be recovered. Slint's `size()` is the size it believes
+    // the window has, which at this point is the one from before the display
+    // changed (600x974 at 2.0 → 300x487 logical); the window's actual pixels
+    // were already shrunk by Windows and carry no memory of the layout. One
+    // call later Slint adopts those shrunken pixels and 300x487 is gone.
+    let s = win.size();
+    let (lw, lh) = (s.width as f32 / held, s.height as f32 / held);
+    win.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: scale });
+    win.set_size(slint::PhysicalSize::new((lw * scale) as u32, (lh * scale) as u32));
+}
+
+/// Move and size a window to a (physical) pw×ph box centred in work area `a`,
+/// on top.
+///
+/// Position and size in the same call, rather than a move with SWP_NOSIZE and a
+/// resize of its own: the two then cannot disagree, and the window is laid out
+/// once instead of twice.
+fn center_in(hwnd: HWND, a: RECT, pw: i32, ph: i32) {
+    let x = a.left + (a.right - a.left - pw) / 2;
+    let y = a.top + (a.bottom - a.top - ph) / 2;
+    // SAFETY: `hwnd` is valid; SetWindowPos only moves and sizes the window.
+    unsafe {
+        let _ = SetWindowPos(hwnd, Some(HWND_TOP), x, y, pw, ph, SWP_NOZORDER);
+    }
+}
+
+/// The logical size `w`×`h` in physical pixels, at the window's current DPI.
+/// Paired with `center_in`, and given to Slint as a PhysicalSize so it does not
+/// re-derive one from a scale of its own.
+fn physical(hwnd: HWND, w: f32, h: f32) -> (i32, i32) {
+    let scale = scale_of(hwnd);
+    ((w * scale) as i32, (h * scale) as i32)
 }
 
 /// Park a window at the bottom-right of the monitor work area (a small margin
@@ -142,7 +200,7 @@ fn place_bottom_right(win: &slint::Window) {
     }
     let Some(mi) = monitor_info(hwnd, false) else { return };
     let a = mi.rcWork;
-    let m = (8.0 * win.scale_factor()).round() as i32;
+    let m = (8.0 * scale_of(hwnd)).round() as i32;
     // SAFETY: `hwnd` is valid; SetWindowPos only moves the window.
     unsafe {
         let _ = SetWindowPos(
@@ -249,14 +307,14 @@ pub fn raise_to_front(win: &slint::Window) {
 }
 
 /// Restore a maximized window to a centered logical size (the inverse of
-/// maximize_work_area). Logical size keeps it DPI-correct; the centre is
-/// computed in physical pixels from the scale factor.
+/// maximize_work_area). Sized in physical pixels at the window's live DPI, so
+/// the box it is centred in is the box it ends up as.
 pub fn restore_window(win: &slint::Window, w: f32, h: f32) {
-    win.set_size(slint::LogicalSize::new(w, h));
     let Some(hwnd) = hwnd_of(win) else { return };
     let Some(mi) = monitor_info(hwnd, false) else { return };
-    let scale = win.scale_factor();
-    center_in(hwnd, mi.rcWork, (w * scale) as i32, (h * scale) as i32);
+    let (pw, ph) = physical(hwnd, w, h);
+    win.set_size(slint::PhysicalSize::new(pw as u32, ph as u32));
+    center_in(hwnd, mi.rcWork, pw, ph);
 }
 
 /// Show a window at the given logical size, centred on its monitor. Sized via
@@ -265,36 +323,29 @@ pub fn restore_window(win: &slint::Window, w: f32, h: f32) {
 /// reports a stale/default size, so centring off it lands the window in the
 /// wrong spot until the next open. Computing from the size we set fixes that.
 pub fn show_centered<T: ComponentHandle + 'static>(c: &T, w: f32, h: f32) {
-    let fresh = is_fresh(c.window());
-    let _ = c.show();
-    let win = c.window();
-    disable_dwm_transitions(win);
-    let Some(hwnd) = hwnd_of(win) else { return };
     // Size + centre only on a fresh open; an already-open window keeps its place.
-    if fresh {
-        win.set_size(slint::LogicalSize::new(w, h));
-        if let Some(mi) = monitor_info(hwnd, false) {
-            let scale = win.scale_factor();
-            center_in(hwnd, mi.rcWork, (w * scale) as i32, (h * scale) as i32);
-        }
-    }
-    bring_to_front(hwnd);
+    show_at_center(c, w, h, is_fresh(c.window()));
 }
 
-/// Show a window as a strip across the top of the work area — the all-in-one
-/// bar. Same size-then-place reasoning as `show_centered`; what differs is that
-/// it places on *every* open rather than only a fresh one, because this window
-/// has no drag area and is never meant to be anywhere else. That also puts it
-/// back on the right monitor after the work area changes under it.
-pub fn show_top_center<T: ComponentHandle + 'static>(c: &T, w: f32, h: f32) {
+/// Show a window centred, re-placing it on *every* open rather than only a
+/// fresh one — for the all-in-one menu, which has no drag area and is never
+/// meant to be anywhere else. That also brings it back to the monitor the
+/// pointer is on after the work area changes under it.
+pub fn show_recentered<T: ComponentHandle + 'static>(c: &T, w: f32, h: f32) {
+    show_at_center(c, w, h, true);
+}
+
+fn show_at_center<T: ComponentHandle + 'static>(c: &T, w: f32, h: f32, place: bool) {
     let _ = c.show();
     let win = c.window();
-    disable_dwm_transitions(win);
+    prepare_window(win);
     let Some(hwnd) = hwnd_of(win) else { return };
-    win.set_size(slint::LogicalSize::new(w, h));
-    if let Some(mi) = monitor_info(hwnd, false) {
-        let scale = win.scale_factor();
-        top_center_in(hwnd, mi.rcWork, (w * scale) as i32, (TOP_GAP * scale) as i32);
+    if place {
+        if let Some(mi) = monitor_info(hwnd, false) {
+            let (pw, ph) = physical(hwnd, w, h);
+            win.set_size(slint::PhysicalSize::new(pw as u32, ph as u32));
+            center_in(hwnd, mi.rcWork, pw, ph);
+        }
     }
     bring_to_front(hwnd);
 }
@@ -310,12 +361,12 @@ pub fn show_remembered<T: ComponentHandle + 'static>(c: &T, w: f32, h: f32, maxi
     }
     let _ = c.show();
     let win = c.window();
-    disable_dwm_transitions(win);
+    prepare_window(win);
     if !maximize_work_area(win) {
         let wk = c.as_weak();
         slint::Timer::single_shot(std::time::Duration::ZERO, move || {
             if let Some(c) = wk.upgrade() {
-                disable_dwm_transitions(c.window());
+                prepare_window(c.window());
                 maximize_work_area(c.window());
             }
         });
@@ -347,7 +398,7 @@ fn bring_to_front(hwnd: HWND) {
 
 pub fn show_bottom_right<T: ComponentHandle + 'static>(c: &T) {
     let _ = c.show();
-    disable_dwm_transitions(c.window());
+    prepare_window(c.window());
     // Place now for the common (no-flash) case…
     place_bottom_right(c.window());
     // …then once more after the size/DPI scale has settled. Right after show() —
@@ -360,7 +411,7 @@ pub fn show_bottom_right<T: ComponentHandle + 'static>(c: &T) {
     let weak = c.as_weak();
     slint::Timer::single_shot(Duration::from_millis(50), move || {
         if let Some(c) = weak.upgrade() {
-            disable_dwm_transitions(c.window());
+            prepare_window(c.window());
             place_bottom_right(c.window());
         }
     });
@@ -374,13 +425,13 @@ pub fn show_fitted<T: ComponentHandle + 'static>(c: &T, max_w: f32) {
     let fresh = is_fresh(c.window());
     let _ = c.show();
     let win = c.window();
-    disable_dwm_transitions(win);
+    prepare_window(win);
     let Some(hwnd) = hwnd_of(win) else { return };
     // Fit + centre only on a fresh open; reopening keeps the window's place/size.
     if fresh {
         if let Some(mi) = monitor_info(hwnd, false) {
             let a = mi.rcWork;
-            let scale = win.scale_factor();
+            let scale = scale_of(hwnd);
             // Share of the work area the window may take. 0.68 was low enough
             // that the height ceiling it implies (620 logical on a 1707x912
             // desktop) capped the window before `max_w` did — raising the width
@@ -394,8 +445,9 @@ pub fn show_fitted<T: ComponentHandle + 'static>(c: &T, max_w: f32) {
                 h = avail_h;
                 w = h * 16.0 / 10.0;
             }
-            win.set_size(slint::LogicalSize::new(w, h));
-            center_in(hwnd, a, (w * scale) as i32, (h * scale) as i32);
+            let (pw, ph) = physical(hwnd, w, h);
+            win.set_size(slint::PhysicalSize::new(pw as u32, ph as u32));
+            center_in(hwnd, a, pw, ph);
         }
     }
     bring_to_front(hwnd);

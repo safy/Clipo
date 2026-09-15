@@ -51,7 +51,10 @@ function uiStrings() {
 function parsePo(file) {
   const txt = fs.readFileSync(file, "utf8");
   const map = new Map();
-  const re = /^msgid "((?:[^"\\]|\\.)*)"\nmsgstr "((?:[^"\\]|\\.)*)"/gm;
+  // \r?\n and not \n: git hands these files back with CRLF on Windows, and a
+  // pattern that only matched LF read every catalogue as empty — which this
+  // script then wrote back out, all eleven translations gone with it.
+  const re = /^msgid "((?:[^"\\]|\\.)*)"\r?\nmsgstr "((?:[^"\\]|\\.)*)"/gm;
   let m;
   while ((m = re.exec(txt))) {
     const id = decode(m[1]);

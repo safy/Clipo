@@ -29,6 +29,30 @@ msgstr "削除"
 msgid "Export as GIF"
 msgstr "GIF としてエクスポート"
 
+msgid "Uploading…"
+msgstr "アップロード中…"
+
+msgid "Upload failed: {}"
+msgstr "アップロードに失敗しました: {}"
+
+msgid "GIF saved"
+msgstr "GIF を保存しました"
+
+msgid "GIF failed: {}"
+msgstr "GIF の作成に失敗しました: {}"
+
+msgid "Disconnected."
+msgstr "切断しました。"
+
+msgid "Fill every field to enable upload."
+msgstr "すべての項目を入力するとアップロードできます。"
+
+msgid "Testing…"
+msgstr "テスト中…"
+
+msgid "Failed: {}"
+msgstr "失敗しました: {}"
+
 msgid "Minimize"
 msgstr "最小化"
 
@@ -185,6 +209,9 @@ msgstr "テキストが見つかりません"
 msgid "The image doesn't contain any recognizable characters."
 msgstr "画像に認識可能な文字が含まれていません。"
 
+msgid "{} words · {} chars"
+msgstr "{} 単語 · {} 文字"
+
 msgid "Copied"
 msgstr "コピーしました"
 
@@ -212,8 +239,14 @@ msgstr "停止"
 msgid "In conflict"
 msgstr "競合"
 
+msgid "Windows has it"
+msgstr "Windows が使用中"
+
 msgid "Active"
 msgstr "有効"
+
+msgid "Take it back"
+msgstr "取り戻す"
 
 msgid "Press keys…"
 msgstr "キーを押してください…"
@@ -260,17 +293,14 @@ msgstr "Clipo は通知領域に常駐します。これを有効にすると、
 msgid "Open images with Clipo"
 msgstr "画像を Clipo で開く"
 
+msgid "Add Clipo to the \"Open with\" menu for images"
+msgstr "画像の「プログラムから開く」メニューに Clipo を追加"
+
 msgid "Tray icon left-click"
 msgstr "トレイアイコンの左クリック"
 
 msgid "What a left-click on the tray icon does. Right-click always opens the menu."
 msgstr "トレイアイコンを左クリックしたときの動作。右クリックは常にメニューを開きます。"
-
-msgid "Area"
-msgstr "範囲"
-
-msgid "Fullscreen"
-msgstr "全画面"
 
 msgid "Menu"
 msgstr "メニュー"
@@ -288,13 +318,19 @@ msgid "Show magnifier when selecting a region"
 msgstr "範囲選択時にルーペを表示"
 
 msgid "A 4× zoom under the cursor with the live width × height, for pixel-precise selections."
-msgstr "ドラッグ中、カーソル下のピクセルを 4× ズームで表示し、その下に現在の幅 × 高さを表示します。ピクセル単位の選択に便利です。既定はオフです。"
+msgstr "カーソル下を 4× 拡大し、現在の幅 × 高さを表示します。ピクセル単位の選択に便利です。"
 
 msgid "Auto-dismiss the capture panel"
 msgstr "キャプチャパネルを自動的に閉じる"
 
 msgid "How long the post-capture panel stays before hiding."
 msgstr "キャプチャ後パネルが消えるまでの表示時間。"
+
+msgid "Copy to clipboard"
+msgstr "クリップボードにコピー"
+
+msgid "Copy every capture automatically"
+msgstr "すべてのキャプチャを自動的にコピー"
 
 msgid "Captures folder"
 msgstr "キャプチャフォルダー"
@@ -309,7 +345,7 @@ msgid "Screenshot format"
 msgstr "スクリーンショットの形式"
 
 msgid "PNG is lossless (larger); JPEG is smaller but lossy. Recordings are always MP4."
-msgstr "PNG はすべてのピクセルを保持します（可逆、ファイルは大きめ）。JPEG は小さいですが非可逆で、共有には向きますが文字の多い画面には不向きです。録画は常に MP4 です。"
+msgstr "PNG は可逆（サイズ大）、JPEG は小さいですが非可逆です。録画は常に MP4 です。"
 
 msgid "Cloud upload"
 msgstr "クラウドアップロード"
@@ -318,7 +354,7 @@ msgid "Connected"
 msgstr "接続済み"
 
 msgid "Set up"
-msgstr "設定"
+msgstr "設定する"
 
 msgid "Capture system audio"
 msgstr "システム音声を録音"
@@ -330,7 +366,7 @@ msgid "Capture microphone"
 msgstr "マイクを録音"
 
 msgid "Also records your microphone, mixed with system audio into one track."
-msgstr "既定のマイクも録音します。システム音声もオンの場合、2 つのトラックは 1 つに結合されます (停止時に ffmpeg がミックスするため、録画中の負荷はありません)。"
+msgstr "マイクも録音し、システム音声と 1 つのトラックにミックスします。"
 
 msgid "Recording frame rate"
 msgstr "録画のフレームレート"
@@ -354,7 +390,13 @@ msgid "Show mouse clicks"
 msgstr "マウスクリックを表示"
 
 msgid "Marks each click with a brief ring while recording — handy for demos."
-msgstr "録画中、クリックのたびに広がるリングを短時間表示します。チュートリアルやデモ動画に便利です。通常の録画ではオフにします。"
+msgstr "録画中、クリックごとに短いリングを表示します。デモに便利です。"
+
+msgid "Software encoder (compatibility)"
+msgstr "ソフトウェアエンコーダー（互換性）"
+
+msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
+msgstr "GPUエンコーダーが不安定なときはCPUを使用。クラッシュ後は自動で有効化。"
 
 msgid "Global — click a shortcut to rebind it."
 msgstr "グローバル — ショートカットをクリックして再設定。"
@@ -362,17 +404,14 @@ msgstr "グローバル — ショートカットをクリックして再設定�
 msgid "Restore defaults"
 msgstr "既定にリセット"
 
-msgid "Capture region"
-msgstr "範囲をキャプチャ"
+msgid "All-in-one menu"
+msgstr "オールインワンメニュー"
 
 msgid "Capture fullscreen"
 msgstr "全画面をキャプチャ"
 
 msgid "Capture window"
 msgstr "ウィンドウをキャプチャ"
-
-msgid "All-in-one menu"
-msgstr "オールインワンメニュー"
 
 msgid "Extract text (OCR)"
 msgstr "テキストを抽出 (OCR)"
@@ -392,90 +431,8 @@ msgstr "Windows ネイティブのスクリーンショットと画面録画。"
 msgid "Updates"
 msgstr "アップデート"
 
-msgid "Check whether a newer version is available."
-msgstr "新しいバージョンがあるか確認します。"
-
-msgid "Installing…"
-msgstr "インストール中…"
-
-msgid "Update now"
-msgstr "今すぐ更新"
-
 msgid "Checking…"
 msgstr "確認中…"
-
-msgid "Check for updates"
-msgstr "アップデートを確認"
-
-msgid "Diagnostic"
-msgstr "診断情報"
-
-msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
-msgstr "バージョン情報をクリップボードにコピーします。バグ報告に貼り付けると正確な再現に役立ちます。"
-
-msgid "Copy info"
-msgstr "情報をコピー"
-
-msgid "Reset settings"
-msgstr "設定をリセット"
-
-msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
-msgstr "カスタムショートカットを含むすべての設定を出荷時の状態に戻します。保存済みのキャプチャには影響しません。"
-
-msgid "Click to confirm"
-msgstr "クリックして確認"
-
-msgid "Capture with timer"
-msgstr "タイマー付きキャプチャ"
-
-msgid "Record fullscreen"
-msgstr "全画面を録画"
-
-msgid "Record region…"
-msgstr "範囲を録画…"
-
-msgid "Pause recording"
-msgstr "録画を一時停止"
-
-msgid "Resume recording"
-msgstr "録画を再開"
-
-msgid "Discard recording"
-msgstr "録画を破棄"
-
-msgid "Unmute system audio"
-msgstr "システム音声のミュートを解除"
-
-msgid "Unmute microphone"
-msgstr "マイクのミュートを解除"
-
-msgid "History…"
-msgstr "履歴…"
-
-msgid "Open captures folder"
-msgstr "キャプチャフォルダーを開く"
-
-msgid "Settings…"
-msgstr "設定…"
-
-msgid "Quit Clipo"
-msgstr "Clipo を終了"
-
-msgid "Video preview isn't supported here yet."
-msgstr "動画プレビューはまだここでは対応していません。"
-
-msgid "Open externally"
-msgstr "外部で開く"
-
-msgid "Previous"
-msgstr "前へ"
-
-msgid "Next"
-msgstr "次へ"
-
-msgid "No capturable windows"
-msgstr "キャプチャ可能なウィンドウがありません"
-
 
 msgid "You're on the latest version."
 msgstr "最新バージョンです。"
@@ -492,14 +449,35 @@ msgstr "更新をダウンロードしています…"
 msgid "Update failed: {}"
 msgstr "更新に失敗しました: {}"
 
-msgid "Add Clipo to the \"Open with\" menu for images"
-msgstr "画像の「プログラムから開く」メニューに Clipo を追加"
+msgid "Check whether a newer version is available."
+msgstr "新しいバージョンがあるか確認します。"
 
-msgid "Copy to clipboard"
-msgstr "クリップボードにコピー"
+msgid "Installing…"
+msgstr "インストール中…"
 
-msgid "Copy every capture automatically"
-msgstr "すべてのキャプチャを自動的にコピー"
+msgid "Update now"
+msgstr "今すぐ更新"
+
+msgid "Check for updates"
+msgstr "アップデートを確認"
+
+msgid "Diagnostic"
+msgstr "診断情報"
+
+msgid "Copies the version block to the clipboard. Paste into a bug report for exact reproducibility."
+msgstr "バージョン情報をクリップボードにコピーします。バグ報告に貼り付けると正確な再現に役立ちます。"
+
+msgid "Copied!"
+msgstr "コピーしました！"
+
+msgid "Copy info"
+msgstr "情報をコピー"
+
+msgid "Reset settings"
+msgstr "設定をリセット"
+
+msgid "Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures."
+msgstr "カスタムショートカットを含むすべての設定を出荷時の状態に戻します。保存済みのキャプチャには影響しません。"
 
 msgid "Online save"
 msgstr "オンライン保存"
@@ -546,59 +524,66 @@ msgstr "切断"
 msgid "Save & test"
 msgstr "保存してテスト"
 
-msgid "Uploading…"
-msgstr "アップロード中…"
-
-msgid "Upload failed: {}"
-msgstr "アップロードに失敗しました: {}"
-
-msgid "GIF saved"
-msgstr "GIF を保存しました"
-
-msgid "GIF failed: {}"
-msgstr "GIF の作成に失敗しました: {}"
-
-msgid "Disconnected."
-msgstr "切断しました。"
-
-msgid "Fill every field to enable upload."
-msgstr "すべての項目を入力するとアップロードできます。"
-
-msgid "Testing…"
-msgstr "テスト中…"
-
-msgid "Failed: {}"
-msgstr "失敗しました: {}"
-
-msgid "{} words · {} chars"
-msgstr "{} 単語 · {} 文字"
-
-msgid "Software encoder (compatibility)"
-msgstr "ソフトウェアエンコーダー（互換性）"
-
-msgid "Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."
-msgstr "GPUエンコーダーが不安定なときはCPUを使用。クラッシュ後は自動で有効化。"
-
-msgid "Record"
-msgstr "録画"
-
-msgid "Copied!"
-msgstr "コピーしました！"
-
 msgid "Every shortcut goes back to its default combination. Other preferences are unaffected."
 msgstr "すべてのショートカットが既定の組み合わせに戻ります。他の設定は変更されません。"
+
+msgid "Capture with timer"
+msgstr "タイマー付きキャプチャ"
+
+msgid "Record fullscreen"
+msgstr "全画面を録画"
+
+msgid "Record region…"
+msgstr "範囲を録画…"
+
+msgid "Pause recording"
+msgstr "録画を一時停止"
+
+msgid "Resume recording"
+msgstr "録画を再開"
+
+msgid "Discard recording"
+msgstr "録画を破棄"
+
+msgid "Unmute system audio"
+msgstr "システム音声のミュートを解除"
+
+msgid "Unmute microphone"
+msgstr "マイクのミュートを解除"
+
+msgid "History…"
+msgstr "履歴…"
+
+msgid "Open captures folder"
+msgstr "キャプチャフォルダーを開く"
+
+msgid "Settings…"
+msgstr "設定…"
+
+msgid "Quit Clipo"
+msgstr "Clipo を終了"
+
+msgid "Video preview isn't supported here yet."
+msgstr "動画プレビューはまだここでは対応していません。"
+
+msgid "Open externally"
+msgstr "外部で開く"
 
 msgid "Zoom out"
 msgstr "縮小"
 
-msgid "Zoom in"
-msgstr "拡大"
-
 msgid "Fit to window"
 msgstr "ウィンドウに合わせる"
 
-msgid "Windows has it"
-msgstr "Windows が使用中"
+msgid "Zoom in"
+msgstr "拡大"
 
-msgid "Take it back"
-msgstr "取り戻す"
+msgid "Previous"
+msgstr "前へ"
+
+msgid "Next"
+msgstr "次へ"
+
+msgid "No capturable windows"
+msgstr "キャプチャ可能なウィンドウがありません"
+
