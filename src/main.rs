@@ -48,7 +48,7 @@ use recording::{begin_recording, export_gif, gif_available};
 use editor::{EditorState, open_editor, map_shot, Shape, editor_rerender, hit_handle, hit_test, update_sel_props, resize_shape, BG_NONE, crop_base, resize_to, apply_solid, parse_hex, rgb_to_hsv, compose, make_checker};
 use history::{rebuild_history, forget_capture, populate_history};
 use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, shortcut_status, combo_display};
-use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, release_print_screen, set_autostart, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
+use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, release_print_screen, set_autostart, tray_action, tray_action_index, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
 use win::{
     disable_dwm_transitions, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
@@ -2681,14 +2681,7 @@ fn wire_history(
 fn populate_settings_ui(sw: &SettingsWindow) {
     let s = load_settings();
     sw.set_autostart(s.autostart);
-    sw.set_tray_left_click(match s.tray_left_click.as_str() {
-        "fullscreen" => 1,
-        "region" => 0,
-        "timer" => 3,
-        "record" => 4,
-        // Default (incl. unset): the all-in-one menu.
-        _ => 2,
-    });
+    sw.set_tray_left_click(tray_action_index(&s.tray_left_click));
     sw.set_language_idx(LANGS.iter().position(|&c| c == s.language).unwrap_or(0) as i32);
     sw.set_highlight_cursor(s.highlight_cursor);
     sw.set_rec_cursor(s.record_cursor_enabled());
@@ -2770,14 +2763,7 @@ fn wire_settings(
     });
     settings_w.on_set_tray_left_click(|i| {
         let mut s = load_settings();
-        s.tray_left_click = match i {
-            1 => "fullscreen",
-            2 => "menu",
-            3 => "timer",
-            4 => "record",
-            _ => "region",
-        }
-        .to_string();
+        s.tray_left_click = tray_action(i).to_string();
         save_settings(&s);
     });
     settings_w.on_set_language(|i| {
@@ -3207,6 +3193,27 @@ mod tests {
         assert_eq!(back.tray_left_click, "menu");
         assert_eq!(back.language, "pt");
         assert_eq!(back.fps(), 60);
+    }
+
+    #[test]
+    fn tray_left_click_round_trips_through_its_dropdown_index() {
+        // The dropdown order and the stored string are one table read from both
+        // ends. A desync between them fails silently — the setting would name
+        // one action and the tray icon would perform another — so the round
+        // trip is asserted rather than trusted. The Slint `options:` list still
+        // has to match TRAY_ACTIONS in order; that part only a human can check.
+        for (i, action) in TRAY_ACTIONS.iter().enumerate() {
+            let i = i as i32;
+            assert_eq!(tray_action(i), *action);
+            assert_eq!(tray_action_index(action), i, "{action}");
+        }
+        // Index 0 is the default, and everything unrecognised lands on it: an
+        // unset setting, and an action written by some later build.
+        assert_eq!(tray_action(0), "menu");
+        assert_eq!(tray_action_index(""), 0);
+        assert_eq!(tray_action_index("scrolling"), 0);
+        assert_eq!(tray_action(-1), "menu");
+        assert_eq!(tray_action(99), "menu");
     }
 
     #[test]

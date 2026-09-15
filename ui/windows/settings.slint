@@ -325,7 +325,7 @@ export component SettingsWindow inherits Window {
     callback toggle-record-cursor(bool);
     callback toggle-open-with(bool);
     callback toggle-copy-clipboard(bool);
-    callback set-tray-left-click(int);    // 0 region · 1 fullscreen · 2 menu · 3 timer · 4 record
+    callback set-tray-left-click(int);    // 0 menu · 1 region · 2 fullscreen · 3 timer · 4 record
     callback set-timer(int);              // 0 → 3s · 1 → 5s · 2 → 10s
     callback set-dismiss(int);            // 0 → 5s · 1 → 7s · 2 → 10s
     callback set-language(int);           // index into the language list
@@ -337,7 +337,7 @@ export component SettingsWindow inherits Window {
     in-out property <bool> open-with-images;
     in-out property <bool> copy-clipboard: true;
     in-out property <bool> magnifier: true;
-    in-out property <int> tray-left-click; // 0 region · 1 fullscreen · 2 menu · 3 timer · 4 record
+    in-out property <int> tray-left-click; // 0 menu · 1 region · 2 fullscreen · 3 timer · 4 record
     in-out property <int> timer-idx;       // 0 → 3s · 1 → 5s · 2 → 10s
     in-out property <int> dismiss-idx;     // 0 → 5s · 1 → 7s · 2 → 10s
     // Recording toggles.
@@ -509,7 +509,7 @@ export component SettingsWindow inherits Window {
                     title: @tr("Tray icon left-click");
                     subtitle: @tr("What a left-click on the tray icon does. Right-click always opens the menu.");
                     Dropdown {
-                        options: [@tr("Area"), @tr("Fullscreen"), @tr("Menu"), @tr("Timer"), @tr("Record")];
+                        options: [@tr("Menu"), @tr("Area"), @tr("Fullscreen"), @tr("Timer"), @tr("Record")];
                         current <=> root.tray-left-click;
                         changed(i) => { root.set-tray-left-click(i); }
                     }

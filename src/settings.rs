@@ -39,8 +39,9 @@ pub struct Settings {
     #[serde(default = "default_true")]
     pub(crate) open_with_images: bool,    // register the HKCU "Open with Clipo" association
     pub(crate) copy_clipboard: Option<bool>,
-    // Tray-icon left-click action: "" / "region" → region · "fullscreen" ·
-    // "menu" (all-in-one) · "timer". Right-click always opens the tray menu.
+    // Tray-icon left-click action: "" → the all-in-one menu, which is the
+    // default; otherwise "region" · "fullscreen" · "timer" · "record".
+    // Right-click always opens the tray menu.
     pub(crate) tray_left_click: String,
     // Remembered window state (no UI option): the history/editor windows reopen
     // maximized or windowed as they were last left. Default false = windowed.
@@ -134,6 +135,34 @@ pub fn upload_location(s: &Settings) -> (String, String) {
             "auto".to_string(),
         )
     }
+}
+
+/// Tray left-click actions, in the order the Settings dropdown lists them.
+///
+/// One table, read from both ends by [`tray_action`] and [`tray_action_index`].
+/// It used to be two inline `match`es pointing opposite ways, which is the kind
+/// of pair that desyncs without a symptom: the dropdown would name one action
+/// and the click would perform another, and nothing fails.
+///
+/// Index 0 is the all-in-one menu because that is the default — an unset or
+/// unrecognised value resolves to it — and a default listed third reads like
+/// one choice among five rather than the one you get.
+pub const TRAY_ACTIONS: [&str; 5] = ["menu", "region", "fullscreen", "timer", "record"];
+
+/// The stored action for a dropdown index. Out of range → the default.
+#[must_use]
+pub fn tray_action(index: i32) -> &'static str {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| TRAY_ACTIONS.get(i))
+        .copied()
+        .unwrap_or(TRAY_ACTIONS[0])
+}
+
+/// The dropdown index for a stored action. Unknown (incl. "") → the default.
+#[must_use]
+pub fn tray_action_index(action: &str) -> i32 {
+    TRAY_ACTIONS.iter().position(|&a| a == action).unwrap_or(0) as i32
 }
 
 // ─────── global hotkeys ───────
