@@ -477,8 +477,17 @@ const MENU_W: f32 = 1100.0;
 const MENU_H: f32 = 100.0;
 
 /// Widest the Settings window opens (logical px); `show_fitted` derives its
-/// height from this and shrinks both to fit a smaller work area.
-const SETTINGS_MAX_W: f32 = 850.0;
+/// height from this at 16:10 and shrinks both to fit a smaller work area.
+///
+/// 900 gives 900x562, against the 850x531 this used to open at.
+///
+/// `show_fitted` takes the smaller of this and its share of the work area, and
+/// which one binds depends on the screen. Here it is this constant. On a
+/// 1366x768 laptop the share is what decides, and raising it to 0.80 is what
+/// keeps that machine on 900x562 too — at the old 0.68 it would have shrunk to
+/// 784x490. Change one of the two and check the other, because the one that is
+/// not binding can be moved with no visible effect at all.
+const SETTINGS_MAX_W: f32 = 900.0;
 
 /// Windowed size of the History gallery (logical px), used both to open it and
 /// to restore it from maximized — the two must agree. The width is what decides

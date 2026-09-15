@@ -381,8 +381,12 @@ pub fn show_fitted<T: ComponentHandle + 'static>(c: &T, max_w: f32) {
         if let Some(mi) = monitor_info(hwnd, false) {
             let a = mi.rcWork;
             let scale = win.scale_factor();
-            let avail_w = (a.right - a.left) as f32 / scale * 0.68;
-            let avail_h = (a.bottom - a.top) as f32 / scale * 0.68;
+            // Share of the work area the window may take. 0.68 was low enough
+            // that the height ceiling it implies (620 logical on a 1707x912
+            // desktop) capped the window before `max_w` did — raising the width
+            // constant did nothing, because the size was coming from here.
+            let avail_w = (a.right - a.left) as f32 / scale * 0.80;
+            let avail_h = (a.bottom - a.top) as f32 / scale * 0.80;
             // Largest 16:10 box within the available width/height, capped at max_w.
             let mut w = max_w.min(avail_w);
             let mut h = w * 10.0 / 16.0;
