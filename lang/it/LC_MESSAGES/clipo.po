@@ -590,3 +590,9 @@ msgstr "Aumenta zoom"
 
 msgid "Fit to window"
 msgstr "Adatta alla finestra"
+
+msgid "Windows has it"
+msgstr "Windows la usa"
+
+msgid "Take it back"
+msgstr "Riprendila"

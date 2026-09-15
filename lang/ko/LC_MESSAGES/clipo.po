@@ -596,3 +596,9 @@ msgstr "확대"
 
 msgid "Fit to window"
 msgstr "창에 맞추기"
+
+msgid "Windows has it"
+msgstr "Windows가 사용 중"
+
+msgid "Take it back"
+msgstr "되찾기"

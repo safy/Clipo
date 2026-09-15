@@ -150,8 +150,13 @@ component ShortcutRow inherits Rectangle {
     in property <string> combo;
     in property <bool> recording;
     in property <bool> readonly; // recording F-keys are fixed — display only
-    in property <bool> conflict; // combo is taken (by another app or row) → won't fire
+    // 0 active · 1 in conflict · 2 held by Windows — see hotkeys::Status, which
+    // is where these numbers are defined.
+    in property <int> status;
     callback clicked;
+    callback fix;
+    property <bool> clash: root.status == 1;
+    property <bool> held: root.status == 2;
     height: 48px;
     HorizontalLayout {
         padding-left: 4px;
@@ -160,22 +165,42 @@ component ShortcutRow inherits Rectangle {
         VerticalLayout { alignment: center; Text { text: root.label; color: Theme.fg; font-size: Theme.text-body; } }
         Rectangle { }
         // Status pill (editable rows only): green when the combo is live, red
-        // when the OS refused it — so a bound key that silently does nothing is
-        // visible, like the recording bar is honest about its state.
+        // when the OS refused it, amber when Windows itself eats the key — so a
+        // bound key that silently does nothing is visible, like the recording
+        // bar is honest about its state. Only the amber one is ours to undo, so
+        // it is the only one that carries a button.
         if !root.readonly && !root.recording: VerticalLayout {
             alignment: center;
-            Rectangle {
-                height: 22px;
-                width: cft.width + 18px;
-                border-radius: 11px;
-                background: root.conflict ? Theme.danger-bg : Theme.ok-bg;
-                cft := Text {
-                    text: root.conflict ? @tr("In conflict") : @tr("Active");
-                    color: root.conflict ? Theme.danger : Theme.ok;
-                    font-size: Theme.text-tiny;
-                    font-weight: 600;
-                    x: (parent.width - self.width) / 2;
-                    y: (parent.height - self.height) / 2;
+            HorizontalLayout {
+                spacing: 6px;
+                Rectangle {
+                    height: 22px;
+                    width: cft.width + 18px;
+                    border-radius: 11px;
+                    background: root.clash ? Theme.danger-bg : root.held ? Theme.warn-bg : Theme.ok-bg;
+                    cft := Text {
+                        text: root.clash ? @tr("In conflict") : root.held ? @tr("Windows has it") : @tr("Active");
+                        color: root.clash ? Theme.danger : root.held ? Theme.warn : Theme.ok;
+                        font-size: Theme.text-tiny;
+                        font-weight: 600;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                }
+                if root.held: Rectangle {
+                    height: 22px;
+                    width: fx.width + 18px;
+                    border-radius: Theme.radius-sm;
+                    background: fxa.has-hover ? Theme.surface-3 : Theme.surface-2;
+                    fx := Text {
+                        text: @tr("Take it back");
+                        color: Theme.fg;
+                        font-size: Theme.text-tiny;
+                        font-weight: 600;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    fxa := TouchArea { mouse-cursor: pointer; clicked => { root.fix(); } }
                 }
             }
         }
@@ -287,6 +312,9 @@ export component SettingsWindow inherits Window {
     // (row, ctrl, shift, alt, key-text) — host validates + re-registers.
     callback rebind(int, bool, bool, bool, string);
     callback reset-shortcuts();
+    // Turn off Windows' "Print screen opens Snipping Tool", which is the only
+    // thing standing between a registered Print Screen and the app.
+    callback release-print-screen();
     callback copy-diagnostic();
     callback reset-all();
     callback check-updates();
@@ -349,7 +377,7 @@ export component SettingsWindow inherits Window {
     in property <string> sc-menu;
     in property <string> sc-ocr;
     // Per editable row: true when the OS refused the combo or two rows clash.
-    in property <[bool]> sc-conflicts;
+    in property <[int]> sc-status;
     in-out property <int> recording: -1;
     // About tab — build identity (set by the host).
     in property <string> app-version;
@@ -655,17 +683,17 @@ export component SettingsWindow inherits Window {
                     }
                 }
                 Card {
-                    ShortcutRow { label: @tr("Capture region"); combo: root.sc-region; conflict: root.sc-conflicts[0]; recording: root.recording == 0; clicked => { root.recording = 0; } }
+                    ShortcutRow { label: @tr("Capture region"); combo: root.sc-region; status: root.sc-status[0]; recording: root.recording == 0; clicked => { root.recording = 0; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Capture fullscreen"); combo: root.sc-fullscreen; conflict: root.sc-conflicts[1]; recording: root.recording == 1; clicked => { root.recording = 1; } }
+                    ShortcutRow { label: @tr("Capture fullscreen"); combo: root.sc-fullscreen; status: root.sc-status[1]; recording: root.recording == 1; clicked => { root.recording = 1; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Capture window"); combo: root.sc-window; conflict: root.sc-conflicts[2]; recording: root.recording == 2; clicked => { root.recording = 2; } }
+                    ShortcutRow { label: @tr("Capture window"); combo: root.sc-window; status: root.sc-status[2]; recording: root.recording == 2; clicked => { root.recording = 2; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Record screen"); combo: root.sc-record; conflict: root.sc-conflicts[3]; recording: root.recording == 3; clicked => { root.recording = 3; } }
+                    ShortcutRow { label: @tr("Record screen"); combo: root.sc-record; status: root.sc-status[3]; recording: root.recording == 3; clicked => { root.recording = 3; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("All-in-one menu"); combo: root.sc-menu; conflict: root.sc-conflicts[4]; recording: root.recording == 4; clicked => { root.recording = 4; } }
+                    ShortcutRow { label: @tr("All-in-one menu"); combo: root.sc-menu; status: root.sc-status[4]; recording: root.recording == 4; clicked => { root.recording = 4; } fix => { root.release-print-screen(); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Extract text (OCR)"); combo: root.sc-ocr; conflict: root.sc-conflicts[5]; recording: root.recording == 5; clicked => { root.recording = 5; } }
+                    ShortcutRow { label: @tr("Extract text (OCR)"); combo: root.sc-ocr; status: root.sc-status[5]; recording: root.recording == 5; clicked => { root.recording = 5; } fix => { root.release-print-screen(); } }
                 }
                 Text { text: @tr("While recording"); color: Theme.fg-subtle; font-size: Theme.text-small; }
                 Card {

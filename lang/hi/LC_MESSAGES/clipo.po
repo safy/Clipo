@@ -596,3 +596,9 @@ msgstr "ज़ूम इन"
 
 msgid "Fit to window"
 msgstr "विंडो में फ़िट करें"
+
+msgid "Windows has it"
+msgstr "विंडोज़ इसे ले रहा है"
+
+msgid "Take it back"
+msgstr "वापस लें"

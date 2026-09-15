@@ -575,3 +575,9 @@ msgstr "Vergrößern"
 
 msgid "Fit to window"
 msgstr "An Fenster anpassen"
+
+msgid "Windows has it"
+msgstr "Windows belegt sie"
+
+msgid "Take it back"
+msgstr "Zurückholen"

@@ -50,9 +50,23 @@ pub fn parse_combo(s: &str) -> Option<global_hotkey::hotkey::HotKey> {
     code.map(|c| HotKey::new((!mods.is_empty()).then_some(mods), c))
 }
 
-/// The Shortcuts tab's per-row conflict flags, as a Slint model.
-pub fn shortcut_conflicts(hk: &HkState) -> slint::ModelRc<bool> {
-    slint::ModelRc::new(slint::VecModel::from(hk.conflicts().to_vec()))
+/// Why a row's combo may not fire. Crosses into Slint as its discriminant, so
+/// the markup's `status ==` tests and these values stay one definition.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+pub enum Status {
+    /// Registered, and nothing else claims it.
+    Active = 0,
+    /// The OS refused it, or another row wants the very same combo.
+    Conflict = 1,
+    /// Registered *and* still swallowed — see [`HkState::status`]. Unlike
+    /// `Conflict` this one is ours to undo: `settings::release_print_screen`.
+    TakenByWindows = 2,
+}
+
+/// The Shortcuts tab's per-row status, as a Slint model.
+pub fn shortcut_status(hk: &HkState) -> slint::ModelRc<i32> {
+    slint::ModelRc::new(slint::VecModel::from(hk.status().map(|s| s as i32).to_vec()))
 }
 
 /// Registered global hotkeys, shared between the dispatch timer and the
@@ -98,20 +112,37 @@ impl HkState {
         true
     }
 
-    /// Per editable row: true when its combo won't fire — either the OS refused
-    /// it (taken by another app, or it lost the race to an earlier identical
-    /// row) or another row wants the very same combo.
-    pub(crate) fn conflicts(&self) -> [bool; 6] {
+    /// Per editable row: whether its combo will actually fire.
+    ///
+    /// A successful `register` is not the same promise. Windows 11 routes Print
+    /// Screen to the Snipping Tool from *inside the shell*, above hotkey
+    /// dispatch, so `RegisterHotKey(VK_SNAPSHOT)` returns success and the key
+    /// then never arrives — which is why this used to report a green "Active"
+    /// on the one row that provably did nothing. The registry answers that, and
+    /// is read at most once per call and not at all unless a row wants the key.
+    pub(crate) fn status(&self) -> [Status; 6] {
+        use global_hotkey::hotkey::{Code, HotKey};
         let ids: [Option<u32>; 6] = std::array::from_fn(|i| parse_combo(&self.intended[i]).map(|h| h.id()));
+        // Bare Print Screen only: the Snipping Tool switch leaves
+        // Shift+PrintScreen alone, and flagging that row would be the same lie
+        // in the other direction.
+        let bare_print = Some(HotKey::new(None, Code::PrintScreen).id());
+        let swallowed = ids.contains(&bare_print) && crate::settings::print_screen_taken_by_windows();
         std::array::from_fn(|i| {
-            self.current[i].is_none() || ids[i].is_some() && (0..6).any(|j| j != i && ids[j] == ids[i])
+            if self.current[i].is_none() || ids[i].is_some() && (0..6).any(|j| j != i && ids[j] == ids[i]) {
+                Status::Conflict
+            } else if swallowed && ids[i] == bare_print {
+                Status::TakenByWindows
+            } else {
+                Status::Active
+            }
         })
     }
 
     /// Retry any row the OS previously refused, in case its key was freed since
     /// (e.g. another app that held it closed). Only touches unregistered rows,
     /// so keys we already own are left untouched. Called when Settings opens to
-    /// keep the conflict pills truthful without polling.
+    /// keep the status pills truthful without polling.
     pub(crate) fn refresh(&mut self) {
         for i in 0..6 {
             if self.current[i].is_none() && !self.intended[i].is_empty() {

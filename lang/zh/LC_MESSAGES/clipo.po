@@ -596,3 +596,9 @@ msgstr "放大"
 
 msgid "Fit to window"
 msgstr "适应窗口"
+
+msgid "Windows has it"
+msgstr "Windows 占用中"
+
+msgid "Take it back"
+msgstr "收回按键"

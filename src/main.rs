@@ -47,8 +47,8 @@ use ocr::run_ocr_for;
 use recording::{begin_recording, export_gif, gif_available};
 use editor::{EditorState, open_editor, map_shot, Shape, editor_rerender, hit_handle, hit_test, update_sel_props, resize_shape, BG_NONE, crop_base, resize_to, apply_solid, parse_hex, rgb_to_hsv, compose, make_checker};
 use history::{rebuild_history, forget_capture, populate_history};
-use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, shortcut_conflicts, combo_display};
-use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, set_autostart, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
+use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, shortcut_status, combo_display};
+use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, release_print_screen, set_autostart, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
 use win::{
     disable_dwm_transitions, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
@@ -1156,7 +1156,7 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             if let Some(s) = sw.upgrade() {
                 hk.borrow_mut().refresh();
-                s.set_sc_conflicts(shortcut_conflicts(&hk.borrow()));
+                s.set_sc_status(shortcut_status(&hk.borrow()));
                 show_fitted(&s, SETTINGS_MAX_W);
             }
         }
@@ -1384,7 +1384,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 "settings" => {
                     if let Some(s) = sw.upgrade() {
                         hk.borrow_mut().refresh();
-                        s.set_sc_conflicts(shortcut_conflicts(&hk.borrow()));
+                        s.set_sc_status(shortcut_status(&hk.borrow()));
                         show_fitted(&s, SETTINGS_MAX_W);
                     }
                 }
@@ -2959,7 +2959,7 @@ fn wire_settings(
                 _ => settings_w.set_sc_ocr(d),
             }
         }
-        settings_w.set_sc_conflicts(shortcut_conflicts(&hk_state.borrow()));
+        settings_w.set_sc_status(shortcut_status(&hk_state.borrow()));
     }
     settings_w.on_rebind({
         let w = settings_w.as_weak();
@@ -2989,7 +2989,7 @@ fn wire_settings(
             combo.push_str(&key);
             // Bind even if it conflicts: save + show the combo and flag the row,
             // so a clash is visible rather than a silent no-op (matches the bar's
-            // honesty). bind() leaves it unregistered, which conflicts() reports.
+            // honesty). bind() leaves it unregistered, which status() reports.
             st.borrow_mut().bind(idx, &combo);
             let mut s = load_settings();
             s.shortcuts.insert(HK_IDS[idx].to_string(), combo.clone());
@@ -3003,7 +3003,21 @@ fn wire_settings(
                 4 => sw.set_sc_menu(d),
                 _ => sw.set_sc_ocr(d),
             }
-            sw.set_sc_conflicts(shortcut_conflicts(&st.borrow()));
+            sw.set_sc_status(shortcut_status(&st.borrow()));
+        }
+    });
+    // Windows 11 eats Print Screen in the shell, above hotkey dispatch, so the
+    // key that registered fine still never arrives. This is the one lever that
+    // changes that; the status model reads the same switch back, so recomputing
+    // is all the confirmation the row needs.
+    settings_w.on_release_print_screen({
+        let w = settings_w.as_weak();
+        let st = hk_state.clone();
+        move || {
+            release_print_screen();
+            if let Some(sw) = w.upgrade() {
+                sw.set_sc_status(shortcut_status(&st.borrow()));
+            }
         }
     });
     settings_w.on_reset_shortcuts({
@@ -3027,7 +3041,7 @@ fn wire_settings(
             sw.set_sc_record(combo_display(HK_DEFAULTS[3]));
             sw.set_sc_menu(combo_display(HK_DEFAULTS[4]));
             sw.set_sc_ocr(combo_display(HK_DEFAULTS[5]));
-            sw.set_sc_conflicts(shortcut_conflicts(&st.borrow()));
+            sw.set_sc_status(shortcut_status(&st.borrow()));
         }
     });
 
@@ -3136,7 +3150,7 @@ fn wire_settings(
             sw.set_sc_record(combo_display(HK_DEFAULTS[3]));
             sw.set_sc_menu(combo_display(HK_DEFAULTS[4]));
             sw.set_sc_ocr(combo_display(HK_DEFAULTS[5]));
-            sw.set_sc_conflicts(shortcut_conflicts(&st.borrow()));
+            sw.set_sc_status(shortcut_status(&st.borrow()));
             sw.set_recording(-1);
         }
     });

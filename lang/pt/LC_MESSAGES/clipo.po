@@ -596,3 +596,9 @@ msgstr "Aumentar zoom"
 
 msgid "Fit to window"
 msgstr "Ajustar à janela"
+
+msgid "Windows has it"
+msgstr "O Windows usa"
+
+msgid "Take it back"
+msgstr "Recuperar"

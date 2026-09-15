@@ -374,6 +374,40 @@ pub fn set_autostart(enabled: bool) {
     }
 }
 
+/// The per-user switch behind Settings → Accessibility → Keyboard → "Use the
+/// Print screen key to open Snipping Tool". It is not a hotkey registration —
+/// the shell acts on the key above hotkey dispatch — so an app cannot win it by
+/// registering first, only by turning this off.
+const SNIPPING_KEY: &str = r"Control Panel\Keyboard";
+const SNIPPING_VALUE: &str = "PrintScreenKeyForSnippingEnabled";
+
+/// Whether Windows will swallow Print Screen before any hotkey sees it.
+///
+/// Absent means *on*: measured on 24H2 (build 26100), where the value does not
+/// exist and Print Screen still opens the Snipping Tool. So the test is `!= 0`
+/// rather than `== 1`, and a missing key or value reads as taken.
+#[must_use]
+pub fn print_screen_taken_by_windows() -> bool {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+        .open_subkey(SNIPPING_KEY)
+        .and_then(|k| k.get_value::<u32, _>(SNIPPING_VALUE))
+        .ok()
+        .is_none_or(|v| v != 0)
+}
+
+/// Hand Print Screen back to whoever registers it as a hotkey. HKCU, no admin,
+/// and the user can flip it back in the same Windows page it came from.
+pub fn release_print_screen() {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+    let hkcu = winreg::RegKey::predef(HKEY_CURRENT_USER);
+    if let Err(e) = hkcu
+        .open_subkey_with_flags(SNIPPING_KEY, KEY_SET_VALUE)
+        .and_then(|k| k.set_value(SNIPPING_VALUE, &0u32))
+    {
+        tracing::warn!(error = %e, "release Print Screen");
+    }
+}
+
 /// Image extensions Clipo offers to open. Per-user (HKCU), reversible, no admin.
 pub const ASSOC_EXTS: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 pub const ASSOC_PROGID: &str = "Clipo.Image";

@@ -30,6 +30,11 @@ export global Theme {
     // Success — the "active" status pill on a live shortcut. Same pairing.
     out property <color> ok: #30a46c;
     out property <color> ok-bg: dark ? #30a46c2e : #30a46c1f;
+    // Wrong but recoverable, and the UI says how. Amber rather than red,
+    // because red reads as "you cannot have this". Same pairing again; the
+    // light value is darkened to clear 4.5:1 on the light surface.
+    out property <color> warn: dark ? #ffb224 : #9c5700;
+    out property <color> warn-bg: dark ? #ffb2242e : #ffb2241f;
 
     // Typography scale, named by role. These are the repeated sizes; a few
     // genuine one-offs (the 68px countdown, etc.) stay inline.

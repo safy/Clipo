@@ -581,3 +581,9 @@ msgstr "Zoom avant"
 
 msgid "Fit to window"
 msgstr "Ajuster à la fenêtre"
+
+msgid "Windows has it"
+msgstr "Windows l’utilise"
+
+msgid "Take it back"
+msgstr "La récupérer"

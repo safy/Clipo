@@ -596,3 +596,9 @@ msgstr "Увеличить"
 
 msgid "Fit to window"
 msgstr "Вписать в окно"
+
+msgid "Windows has it"
+msgstr "Её занял Windows"
+
+msgid "Take it back"
+msgstr "Вернуть себе"

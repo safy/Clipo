@@ -596,3 +596,9 @@ msgstr "تكبير"
 
 msgid "Fit to window"
 msgstr "ملاءمة النافذة"
+
+msgid "Windows has it"
+msgstr "ويندوز يستخدمه"
+
+msgid "Take it back"
+msgstr "استعد المفتاح"
