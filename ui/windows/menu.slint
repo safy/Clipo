@@ -41,7 +41,11 @@ export component MenuWindow inherits Window {
     // either side of the pills (translations make them wider) stays invisible.
     background: transparent;
     default-font-size: Theme.text-body;
-    width: 940px;
+    // Must match MENU_W / MENU_H in main.rs, which is what sizes the OS window.
+    // When they disagree the scene is laid out at one width inside a window of
+    // another, and the bar centres itself in the smaller of the two — visibly
+    // off to one side, with nothing failing to say so.
+    width: 1100px;
     height: 100px;
     callback dismiss();
     callback capture-fullscreen();
@@ -53,6 +57,11 @@ export component MenuWindow inherits Window {
     callback capture-record-region();
     callback open-history();
     callback open-settings();
+    // Every mode button gets the width of the widest of them, so the row reads
+    // as one set rather than six differently-sized things. Recomputed when the
+    // language changes, which is the whole reason it is not a constant.
+    property <length> cell: max(area.natural, max(full.natural, max(wind.natural,
+        max(text.natural, max(recs.natural, reca.natural)))));
     forward-focus: fs;
 
     fs := FocusScope {
@@ -61,6 +70,14 @@ export component MenuWindow inherits Window {
             accept
         }
     }
+
+    // The window is wider than the pills so a longer language has room to grow
+    // into, and the difference is transparent. Rather than leave that a strip
+    // that swallows clicks and does nothing, it dismisses — which is what a
+    // floating bar is expected to do when you click past it, and what this one
+    // had no way of doing: Esc and the X were the only exits. Declared first so
+    // the pills and their own touch areas sit above it.
+    TouchArea { clicked => { root.dismiss(); } }
 
     VerticalLayout {
         alignment: center;
@@ -71,13 +88,13 @@ export component MenuWindow inherits Window {
                 HorizontalLayout {
                     padding: 6px;
                     spacing: 2px;
-                    ModeButton { label: @tr("Capture area"); icon: Icons.crop; clicked => { root.capture-region(); } }
-                    ModeButton { label: @tr("Full screen"); icon: Icons.monitor; clicked => { root.capture-fullscreen(); } }
-                    ModeButton { label: @tr("Window"); icon: Icons.app-window; clicked => { root.capture-window(); } }
+                    area := ModeButton { label: @tr("Capture area"); icon: Icons.crop; cell: root.cell; clicked => { root.capture-region(); } }
+                    full := ModeButton { label: @tr("Full screen"); icon: Icons.monitor; cell: root.cell; clicked => { root.capture-fullscreen(); } }
+                    wind := ModeButton { label: @tr("Window"); icon: Icons.app-window; cell: root.cell; clicked => { root.capture-window(); } }
                     VerticalLayout { padding-left: 5px; padding-right: 5px; padding-top: 12px; padding-bottom: 12px; Divider { } }
-                    ModeButton { label: @tr("Extract text"); icon: Icons.scan-text; clicked => { root.capture-ocr(); } }
-                    ModeButton { label: @tr("Record screen"); icon: Icons.video; clicked => { root.capture-record(); } }
-                    ModeButton { label: @tr("Record area"); icon: Icons.focus; clicked => { root.capture-record-region(); } }
+                    text := ModeButton { label: @tr("Extract text"); icon: Icons.scan-text; cell: root.cell; clicked => { root.capture-ocr(); } }
+                    recs := ModeButton { label: @tr("Record screen"); icon: Icons.video; cell: root.cell; clicked => { root.capture-record(); } }
+                    reca := ModeButton { label: @tr("Record area"); icon: Icons.focus; cell: root.cell; clicked => { root.capture-record-region(); } }
                 }
             }
             Pill {

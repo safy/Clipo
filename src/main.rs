@@ -463,7 +463,17 @@ macro_rules! wire_drag {
 /// themselves to their labels and sit centred, so the slack is transparent
 /// window either side and a language with longer words just eats into it
 /// instead of clipping.
-const MENU_W: f32 = 940.0;
+///
+/// 1100 is set by the worst case, which is German: every mode button takes the
+/// width of the widest label in the row, and "Bildschirm aufzeichnen" makes
+/// that the widest. Measured, that bar comes to 1056; English lands near 780
+/// and Chinese under 600, both just leaving more of the window transparent.
+/// If a translation ever grows past the 44px of headroom, the bar clips —
+/// re-measure rather than assuming, the way this number was got.
+/// Keep in step with the `width` / `height` on MenuWindow in menu.slint:
+/// that sizes the scene, this sizes the OS window, and a mismatch lays the bar
+/// out centred in the smaller of the two without anything failing.
+const MENU_W: f32 = 1100.0;
 const MENU_H: f32 = 100.0;
 
 /// Widest the Settings window opens (logical px); `show_fitted` derives its

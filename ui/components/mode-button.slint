@@ -9,22 +9,36 @@ import { Clickable } from "clickable.slint";
 // Laid out horizontally, seven modes with their labels run past 900px — wider
 // than most of what people point this thing at, which defeats moving it off
 // the centre of the screen in the first place.
-//
-// Sized from the label (`width`) with a floor, so a short word like "Timer"
-// still gets a target as big as its neighbours instead of a sliver. The
-// children are positioned rather than laid out: `width` reads `txt.width`, and
-// a layout that also sized the text from the parent would be a cycle.
 export component ModeButton inherits Rectangle {
     in property <string> label;
     in property <image> icon;
     callback clicked;
-    width: max(txt.width + 22px, 64px);
+
+    // What this button would take on its own, label included. The bar reads
+    // every button's and hands them all back the largest, so the row is a set
+    // of equal cells instead of one whose rhythm ripples with word lengths.
+    //
+    // Measured per language rather than fixed: one constant big enough for
+    // German ("Bildschirm aufzeichnen", 146px) would give Chinese ("捕获区域",
+    // 70px) a bar twice the width of anything in it.
+    //
+    // The floor keeps a short word like "Window" from getting a target
+    // narrower than the icon above it.
+    out property <length> natural: max(txt.width + 22px, 64px);
+    // Set by the bar to the widest `natural` in the row. min and preferred
+    // together, so a layout with room to spare does not stretch one cell.
+    in property <length> cell;
+    min-width: root.cell;
+    preferred-width: root.cell;
+
     height: 52px;
     border-radius: Theme.radius-sm;
     background: touch.has-hover ? Theme.surface-2 : transparent;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
+    // Positioned, not laid out: `natural` reads `txt.width`, and a layout that
+    // also sized the text from the parent would close the loop.
     Icon {
         source: root.icon;
         size: 18px;
