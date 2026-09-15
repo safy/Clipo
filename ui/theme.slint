@@ -38,11 +38,24 @@ export global Theme {
 
     // Typography scale, named by role. These are the repeated sizes; a few
     // genuine one-offs (the 68px countdown, etc.) stay inline.
-    out property <length> text-tiny: 11px;    // badges
+    //
+    // The ramp is Fluent 2's, which is what Windows 11 and Edge are drawn in:
+    // caption 12, body 14, body large 18, subtitle 20. It was 11/12/13/14/16,
+    // which is the Windows 10 ramp in plain Segoe UI — close enough to look
+    // deliberate and far enough that the app read as something written for the
+    // previous version of the desktop it sits on.
+    //
+    // Three of the five moved. 11 and 12 were already right.
+    //
+    // The steps above body are the ones that were most wrong: a title one pixel
+    // above the body is not a rank, it is the same text in bold, and both of
+    // them were inside two pixels of it. Fluent goes 14 to 18 with nothing in
+    // between, which is the gap a heading needs to be seen across.
+    out property <length> text-tiny: 11px;    // badges — the one step below the ramp
     out property <length> text-small: 12px;   // captions, secondary labels
-    out property <length> text-body: 13px;    // default body / controls
-    out property <length> text-title: 14px;   // window/section titles
-    out property <length> text-heading: 16px; // prompts (e.g. all-in-one header)
+    out property <length> text-body: 14px;    // default body / controls
+    out property <length> text-title: 18px;   // window/section titles
+    out property <length> text-heading: 20px; // prompts (e.g. all-in-one header)
 
     // Corner-radius scale. Pills/circles that track their own height (a 22px
     // badge → 11px, a 46px chevron → 23px) keep their literal radius.
