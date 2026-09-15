@@ -1,0 +1,296 @@
+//! Clipo on Linux: a shortcut-driven capture daemon.
+//!
+//! It holds a Slint event loop open, listens for the global shortcuts the
+//! compositor bound, and runs the capture flow when one fires. Every piece of
+//! substance is a shared crate; what is here is the wiring and the ordering.
+//!
+//! # Why this is a separate binary for now
+//!
+//! Global shortcuts need the app to *be* an installed application: the portal
+//! refuses one with no identity, and identity means a `.desktop` file plus a
+//! process inside a desktop-created systemd scope. That cannot be an `example`,
+//! so it is a binary. It is staging, not a fork — when `src/main.rs` stops
+//! calling Win32 directly and starts composing the same crates, this merges
+//! into it and disappears.
+//!
+//! # Threading
+//!
+//! Slint owns the main thread and every capture touches its window, so all of
+//! the flow runs on the event loop. The shortcut listener lives on the shared
+//! runtime's pool and hops back via `invoke_from_event_loop`. Nothing else may
+//! touch the UI.
+
+mod gallery;
+mod tray;
+mod windows;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::Instant;
+
+use clipo_platform::{paths, FileTokenStore, GrabTarget, Screens, ShortcutSpec};
+use clipo_selection::Selection;
+use clipo_settings::{load_settings, Settings};
+
+/// The actions this build offers, with the triggers to ask the compositor for.
+/// It may assign something else; what it chose is reported at startup.
+fn shortcut_specs() -> Vec<ShortcutSpec> {
+    vec![
+        ShortcutSpec {
+            id: "capture-region".into(),
+            description: "Capture a region".into(),
+            preferred: "Print".into(),
+        },
+        ShortcutSpec {
+            id: "capture-full".into(),
+            description: "Capture the whole screen".into(),
+            preferred: "SHIFT+Print".into(),
+        },
+        ShortcutSpec {
+            id: "history".into(),
+            description: "Open Clipo's history".into(),
+            preferred: "CTRL+SHIFT+h".into(),
+        },
+    ]
+}
+
+thread_local! {
+    /// Built once, at startup. A freshly-built Slint window is not laid out on
+    /// its first show, so building one per capture would open the first overlay
+    /// mis-sized.
+    static OVERLAY: RefCell<Option<Selection>> = const { RefCell::new(None) };
+}
+
+fn install_logging() {
+    let level = match std::env::var("CLIPO_LOG").as_deref() {
+        Ok("trace") => tracing::Level::TRACE,
+        Ok("debug") => tracing::Level::DEBUG,
+        Ok("info") => tracing::Level::INFO,
+        _ => tracing::Level::WARN,
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_target(false)
+        .compact()
+        .try_init();
+}
+
+/// Where captures go: the user's chosen folder, or the platform default.
+fn capture_dir(settings: &Settings) -> std::path::PathBuf {
+    settings
+        .capture_folder
+        .as_ref()
+        .filter(|s| !s.is_empty())
+        .map_or_else(paths::captures, std::path::PathBuf::from)
+}
+
+/// Save, copy and announce a finished capture. Everything after the pixels.
+///
+/// Settings are read here rather than passed in because a capture can be
+/// minutes after the last one, and the user may have changed the folder or the
+/// format in between.
+fn deliver(img: &clipo_core::CapturedImage) {
+    let settings = load_settings();
+
+    let dir = capture_dir(&settings);
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        tracing::error!(dir = %dir.display(), error = %e, "create the capture folder");
+        return;
+    }
+
+    // 0 = PNG, 1 = JPEG, matching the Settings dropdown.
+    let jpeg = settings.image_format == 1;
+    let path = dir.join(paths::capture_name(if jpeg { "jpg" } else { "png" }));
+
+    let saved = if jpeg {
+        clipo_image::save_jpeg(img, &path, clipo_image::CAPTURE_JPEG_QUALITY)
+    } else {
+        clipo_image::save_png(img, &path)
+    };
+    if let Err(e) = saved {
+        tracing::error!(path = %path.display(), error = %e, "save the capture");
+        return;
+    }
+
+    // Best effort from here: a capture that was saved but not copied is still a
+    // capture, and failing the whole thing over the clipboard would be worse
+    // than the missing copy. The user can also turn the copy off entirely.
+    if settings.copy_enabled() {
+        match clipo_platform::copy_image(img) {
+            Ok(()) => tracing::info!("copied to the clipboard"),
+            Err(e) => tracing::warn!(error = %e, "copy to the clipboard"),
+        }
+    }
+
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("capture");
+    if let Err(e) = clipo_platform::notify(
+        "Capture saved",
+        &format!("{name} · {} × {}", img.width, img.height),
+    ) {
+        tracing::warn!(error = %e, "notify");
+    }
+    println!("saved {}  ({}x{})", path.display(), img.width, img.height);
+
+    // Show it. The Windows build pops a corner panel with the same actions;
+    // Wayland gives a client no way to place one, so the viewer — which already
+    // has copy, reveal, open and delete — is where those live here.
+    windows::show_viewer(&path);
+}
+
+/// Run one capture. On the UI thread, always.
+fn capture(screens: &Rc<Screens>, region: bool) {
+    let t = Instant::now();
+    let frame = match screens.grab(GrabTarget::FullVirtual) {
+        Ok(f) => f,
+        Err(e) => {
+            // A dismissed consent dialog is the user saying no, not a fault.
+            tracing::warn!(error = %e, "capture");
+            return;
+        }
+    };
+    tracing::info!(ms = t.elapsed().as_millis(), "screen frozen");
+
+    if !region {
+        deliver(&frame);
+        return;
+    }
+
+    OVERLAY.with(|cell| {
+        let borrowed = cell.borrow();
+        let Some(overlay) = borrowed.as_ref() else {
+            tracing::error!("the overlay was never built");
+            return;
+        };
+        overlay.set_magnifier(load_settings().magnifier_enabled());
+        let source = frame.clone();
+        let show = overlay.show(&frame, move |rect| {
+            if let Some(rect) = rect {
+                deliver(&clipo_image::crop(&source, rect));
+            } else {
+                tracing::info!("selection cancelled");
+            }
+        });
+        if let Err(e) = show {
+            tracing::error!(error = %e, "show the overlay");
+        }
+    });
+}
+
+pub fn main() -> Result<(), Box<dyn std::error::Error>> {
+    install_logging();
+    println!("Clipo (Linux) — press a shortcut to capture, Ctrl+C to quit.\n");
+
+    // Say so before anything else: with no watcher there is no icon, no window
+    // and no other sign the daemon started.
+    let tray_support = clipo_platform::tray_support();
+    if let Some(advice) = tray_support.advice() {
+        println!("note: {advice}\n");
+    }
+
+    let settings = load_settings();
+    println!("settings: {}", clipo_settings::settings_path().display());
+    println!(
+        "captures: {}  ({})\n",
+        capture_dir(&settings).display(),
+        if settings.image_format == 1 { "JPEG" } else { "PNG" }
+    );
+
+    let screens = Rc::new(Screens::new(Box::new(FileTokenStore(
+        paths::config().join("screencast-token"),
+    ))));
+    OVERLAY.with(|cell| *cell.borrow_mut() = Some(Selection::new().expect("build the overlay")));
+    windows::build().expect("build the gallery windows");
+
+    match clipo_platform::bind_shortcuts(&shortcut_specs(), |id| {
+        // Off the UI thread. Everything the handler touches — the overlay, the
+        // Slint window — must be reached from the event loop, so hop.
+        let _ = slint::invoke_from_event_loop(move || {
+            if id == "history" {
+                windows::show_history(capture_dir(&load_settings()));
+                return;
+            }
+            SCREENS.with(|s| {
+                if let Some(screens) = s.borrow().as_ref() {
+                    capture(screens, id != "capture-full");
+                }
+            });
+        });
+    }) {
+        Ok(bound) if bound.is_empty() => {
+            println!("warning: the compositor bound no shortcuts at all.");
+        }
+        Ok(bound) => {
+            println!("shortcuts:");
+            for b in bound {
+                println!("  {:<16} {}", b.id, b.trigger);
+            }
+            println!();
+        }
+        Err(e) => {
+            println!("shortcuts unavailable: {e}");
+            if let Some(advice) = e.advice() {
+                println!("  {advice}");
+            }
+            println!();
+        }
+    }
+
+    SCREENS.with(|s| *s.borrow_mut() = Some(screens));
+
+    // The tray menu is the only way in for someone who has no shortcuts — which
+    // is the whole GNOME case, since the portal refuses an app it cannot
+    // identify. Its callbacks arrive on ksni's D-Bus thread, so each one hops
+    // to the event loop before touching a window.
+    let _tray = match tray::build(None, |action| {
+        let _ = slint::invoke_from_event_loop(move || match action {
+            tray::Action::History => windows::show_history(capture_dir(&load_settings())),
+            tray::Action::Quit => {
+                let _ = slint::quit_event_loop();
+            }
+            tray::Action::CaptureRegion | tray::Action::CaptureScreen => {
+                SCREENS.with(|s| {
+                    if let Some(screens) = s.borrow().as_ref() {
+                        capture(screens, action == tray::Action::CaptureRegion);
+                    }
+                });
+            }
+        });
+    }) {
+        Ok(Some(tray)) => {
+            println!("tray: icon published\n");
+            Some(tray)
+        }
+        Ok(None) => None,
+        Err(e) => {
+            println!("tray: {e}\n");
+            None
+        }
+    };
+
+    // Keep the daemon in the session unless the user says otherwise — but only
+    // when running from where it was installed. Writing a login entry that
+    // names a build directory produces something that works until the next
+    // `cargo clean` and then fails silently at every login.
+    if load_settings().autostart {
+        use clipo_platform::autostart;
+        if autostart::running_installed() {
+            if let Err(e) = autostart::set_autostart(true, &autostart::installed_exec()) {
+                tracing::warn!(error = %e, "enable autostart");
+            }
+        } else {
+            tracing::debug!("not managing autostart: running from outside the install location");
+        }
+    }
+
+    // NOT run_event_loop(): the overlay hides itself after each capture, and
+    // that would end the loop the first time someone took a screenshot.
+    slint::run_event_loop_until_quit()?;
+    Ok(())
+}
+
+thread_local! {
+    /// Reachable from the shortcut handler after it hops onto the UI thread.
+    /// `Screens` is not `Send`, so it cannot be captured by the listener
+    /// closure directly.
+    static SCREENS: RefCell<Option<Rc<Screens>>> = const { RefCell::new(None) };
+}

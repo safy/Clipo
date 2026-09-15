@@ -21,7 +21,7 @@ use windows::Win32::Media::MediaFoundation::{
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::core::HSTRING;
 
-use crate::encode::save_thumbnail_jpeg;
+use clipo_image::save_thumbnail_jpeg;
 
 // Cap to stop spinning on malformed MP4s. First/second sample yields in
 // the steady-state path.

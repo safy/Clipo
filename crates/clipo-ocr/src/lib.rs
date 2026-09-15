@@ -208,7 +208,7 @@ mod imp {
     /// does, this crate keeps the system engine rather than carrying a model:
     /// it is free, on-device, and covers more languages than a fifteen-megabyte
     /// download could.
-    pub fn extract(_img: &CapturedImage) -> Result<Text, OcrError> {
+    pub const fn extract(_img: &CapturedImage) -> Result<Text, OcrError> {
         Err(OcrError::Unsupported)
     }
 

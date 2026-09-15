@@ -35,7 +35,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 // references below read exactly as they did when this was include_modules!().
 pub use clipo_ui::*;
 
-mod capture;
 mod ocr;
 mod recording;
 mod editor;
@@ -45,10 +44,9 @@ mod settings;
 mod single_instance;
 mod upload;
 mod win;
-use capture::to_slint_image;
 use ocr::run_ocr_for;
 use recording::{begin_recording, export_gif, gif_available};
-use editor::{EditorState, open_editor, map_shot, Shape, editor_rerender, hit_handle, hit_test, update_sel_props, resize_shape, BG_NONE, crop_base, resize_to, apply_solid, parse_hex, rgb_to_hsv, compose, make_checker};
+use editor::{EditorState, make_checker, open_editor, wire_editor};
 use history::{rebuild_history, forget_capture, populate_history};
 use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, shortcut_conflicts, combo_display};
 use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, set_autostart, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
@@ -1693,9 +1691,6 @@ fn main() -> Result<(), slint::PlatformError> {
     Ok(())
 }
 
-/// Wire the annotation editor window — tools, colour, geometry, save/copy.
-/// All 27 callbacks act on `editor_state`; nothing else is captured.
-
 /// Wire the lightbox viewer — browse siblings + copy/ocr/edit/reveal/upload
 /// the current one. Captures only the viewer/editor/ocr handles + their state.
 fn wire_viewer(
@@ -2706,7 +2701,7 @@ fn wire_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{editor::*, recording::recording_bitrate, settings::*};
+    use crate::{recording::recording_bitrate, settings::*};
     use std::path::Path;
 
     #[test]

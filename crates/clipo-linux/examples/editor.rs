@@ -6,6 +6,14 @@
 //!
 //! Without an argument it takes the most recent capture in the folder.
 
+// The crate this opens is the Linux shell, and compiles to nothing off it.
+// This example opens a window of the Linux shell; run it on Linux.
+#[cfg(not(target_os = "linux"))]
+fn main() {
+    eprintln!("This example opens a window of the Linux shell; run it on Linux.");
+}
+
+#[cfg(target_os = "linux")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)

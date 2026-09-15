@@ -75,21 +75,25 @@ pub fn autostart_path() -> PathBuf {
 }
 
 /// Whether the app is currently set to start at login.
+///
+/// Present and not explicitly disabled. GNOME writes
+/// `X-GNOME-Autostart-enabled=false` when the user turns an entry off in its
+/// own settings rather than deleting the file, and honouring that is the
+/// difference between agreeing with the desktop and fighting it.
+#[cfg(target_os = "linux")]
 #[must_use]
 pub fn autostart_enabled() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        // Present and not explicitly disabled. GNOME writes
-        // `X-GNOME-Autostart-enabled=false` when the user turns an entry off in
-        // its own settings rather than deleting the file, and honouring that is
-        // the difference between agreeing with the desktop and fighting it.
-        std::fs::read_to_string(autostart_path())
-            .is_ok_and(|text| !text.contains("X-GNOME-Autostart-enabled=false"))
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        false
-    }
+    std::fs::read_to_string(autostart_path())
+        .is_ok_and(|text| !text.contains("X-GNOME-Autostart-enabled=false"))
+}
+
+/// Whether the app is currently set to start at login — on a platform whose
+/// autostart this crate does not own yet, which is Windows, where it is the
+/// app's own registry key. See `set_autostart` below.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub const fn autostart_enabled() -> bool {
+    false
 }
 
 /// Turn launching at login on or off.
@@ -135,7 +139,10 @@ pub fn set_autostart(enabled: bool, exec: &std::path::Path) -> Result<(), Autost
 /// Windows registers autostart under `HKCU\…\Run`, which `src/settings.rs`
 /// still owns. It moves in here when `main.rs` composes the seam.
 #[cfg(not(target_os = "linux"))]
-pub fn set_autostart(_enabled: bool, _exec: &std::path::Path) -> Result<(), AutostartError> {
+pub const fn set_autostart(
+    _enabled: bool,
+    _exec: &std::path::Path,
+) -> Result<(), AutostartError> {
     Err(AutostartError::Unsupported)
 }
 

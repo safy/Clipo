@@ -9,10 +9,21 @@
 //! are going through system memory), and whether the file is playable — an MP4
 //! torn down without end-of-stream has frames but no index.
 
+// Recording never crosses the seam — it is the backend's own, and on Windows
+// that is the DXGI engine the app drives directly.
+// This example drives the Linux recorder; run it on Linux.
+#[cfg(not(target_os = "linux"))]
+fn main() {
+    eprintln!("This example drives the Linux recorder; run it on Linux.");
+}
+
+#[cfg(target_os = "linux")]
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "linux")]
 use clipo_platform::{paths, FileTokenStore, RecordConfig, Recorder};
 
+#[cfg(target_os = "linux")]
 fn main() {
     // EnvFilter rather than `with_max_level`, which pins the ceiling at INFO
     // and silently discards RUST_LOG — so the debug lines this example exists

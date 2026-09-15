@@ -19,6 +19,7 @@ use windows::Win32::Networking::WinHttp::{
     WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
     WinHttpSendRequest, WinHttpSetTimeouts, WinHttpWriteData, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
     WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_ADDREQ_FLAG_REPLACE, WINHTTP_FLAG_SECURE,
+    WINHTTP_OPEN_REQUEST_FLAGS,
     WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_STATUS_CODE,
 };
 
@@ -180,11 +181,11 @@ pub fn upload(
 
 /// WinHTTP's per-request TLS flag. Absent (rather than a distinct "plain HTTP"
 /// flag) is what selects cleartext, so the else arm is the type's zero value.
-fn secure_flag(secure: bool) -> windows::Win32::Networking::WinHttp::WINHTTP_OPEN_REQUEST_FLAGS {
+fn secure_flag(secure: bool) -> WINHTTP_OPEN_REQUEST_FLAGS {
     if secure {
         WINHTTP_FLAG_SECURE
     } else {
-        Default::default()
+        WINHTTP_OPEN_REQUEST_FLAGS::default()
     }
 }
 

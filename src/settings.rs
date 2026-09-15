@@ -1,7 +1,7 @@
 //! User settings: JSON persistence, upload/update helpers, autostart and the
 //! "open images with Clipo" file association.
 use crate::{copy_text, upload};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 // The schema, its defaults and its persistence moved to clipo-settings, which
 // builds on any OS and carries the tests. What is left here is what *acts* on a

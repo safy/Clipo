@@ -5,6 +5,12 @@
 //! and a key press to reach them. Everything of substance is still in the
 //! crates this composes.
 
+// Linux only, and said here rather than left to whichever build runs:
+// every line below speaks to a portal, a PipeWire node or a D-Bus tray.
+// Without the gate a Windows `cargo check --workspace` builds this crate
+// and fails on the first `use ksni`, which says nothing about the code.
+#![cfg(target_os = "linux")]
+
 pub mod gallery;
 pub mod tray;
 pub mod windows;

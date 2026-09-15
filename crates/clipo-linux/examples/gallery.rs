@@ -7,6 +7,14 @@
 //! The daemon reaches the same window through its shortcut; this is the same
 //! code path without needing an installed application and a key press.
 
+// The crate this opens is the Linux shell, and compiles to nothing off it.
+// This example opens a window of the Linux shell; run it on Linux.
+#[cfg(not(target_os = "linux"))]
+fn main() {
+    eprintln!("This example opens a window of the Linux shell; run it on Linux.");
+}
+
+#[cfg(target_os = "linux")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)

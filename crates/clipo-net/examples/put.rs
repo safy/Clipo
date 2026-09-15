@@ -7,6 +7,15 @@
 //! CLIPO_ENDPOINT=http://127.0.0.1:8099 cargo run -p clipo-net --example put
 //! ```
 
+// The transport this exercises is the non-Windows one; Windows uploads go
+// through WinHTTP in the app itself.
+// clipo-net::upload is the non-Windows transport; run this on Linux.
+#[cfg(not(not(windows)))]
+fn main() {
+    eprintln!("clipo-net::upload is the non-Windows transport; run this on Linux.");
+}
+
+#[cfg(not(windows))]
 fn main() {
     let endpoint =
         std::env::var("CLIPO_ENDPOINT").unwrap_or_else(|_| "http://127.0.0.1:8099".into());

@@ -37,12 +37,20 @@ clipo-settings.workspace = true
 clipo-ui.workspace = true
 clipo-editor.workspace = true
 clipo-ocr.workspace = true
-# The tray icon, as StatusNotifierItem over D-Bus. Not `tray-icon`: its menu
-# layer links libxdo, which is X11 automation tooling, and pulling an X server
-# dependency into a Wayland-only build to draw a menu is backwards. ksni speaks
-# the protocol directly, and the menu is part of that protocol.
-ksni = { version = "0.3", default-features = false, features = ["blocking"] }
 chrono.workspace = true
 slint = "1"
 tracing.workspace = true
 tracing-subscriber = "0.3"
+
+# The tray icon, as StatusNotifierItem over D-Bus. Not `tray-icon`: its menu
+# layer links libxdo, which is X11 automation tooling, and pulling an X server
+# dependency into a Wayland-only build to draw a menu is backwards. ksni speaks
+# the protocol directly, and the menu is part of that protocol.
+#
+# Behind a target gate, and with a runtime feature on, for the two reasons
+# Zerem's is: a Windows `cargo check --workspace` otherwise builds this
+# Linux-only daemon, and the zbus underneath ksni does not compile at all with
+# neither of its runtime features selected — which is exactly how that check
+# failed.
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
