@@ -1,0 +1,43 @@
+import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
+import { Clickable } from "clickable.slint";
+
+// One capture mode in the all-in-one bar: icon over label, on a pill that only
+// fills on hover.
+//
+// Stacked rather than side-by-side because that is what keeps the bar narrow.
+// Laid out horizontally, seven modes with their labels run past 900px — wider
+// than most of what people point this thing at, which defeats moving it off
+// the centre of the screen in the first place.
+//
+// Sized from the label (`width`) with a floor, so a short word like "Timer"
+// still gets a target as big as its neighbours instead of a sliver. The
+// children are positioned rather than laid out: `width` reads `txt.width`, and
+// a layout that also sized the text from the parent would be a cycle.
+export component ModeButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    callback clicked;
+    width: max(txt.width + 22px, 64px);
+    height: 52px;
+    border-radius: Theme.radius-sm;
+    background: touch.has-hover ? Theme.surface-2 : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Icon {
+        source: root.icon;
+        size: 18px;
+        color: touch.has-hover ? Theme.accent-hover : Theme.fg-muted;
+        x: (parent.width - self.width) / 2;
+        y: 9px;
+    }
+    txt := Text {
+        text: root.label;
+        color: touch.has-hover ? Theme.fg : Theme.fg-muted;
+        font-size: Theme.text-small;
+        x: (parent.width - self.width) / 2;
+        y: 32px;
+    }
+    touch := Clickable { clicked => { root.clicked(); } }
+}

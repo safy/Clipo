@@ -52,6 +52,7 @@ use settings::{load_settings, default_settings, upload_capture_blocking, save_se
 use win::{
     disable_dwm_transitions, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
+    show_top_center,
 };
 pub(crate) use win::{show_centered, show_remembered};
 
@@ -457,6 +458,13 @@ macro_rules! wire_drag {
         });
     }};
 }
+
+/// The all-in-one bar (logical px). Wider than the two pills need: they size
+/// themselves to their labels and sit centred, so the slack is transparent
+/// window either side and a language with longer words just eats into it
+/// instead of clipping.
+const MENU_W: f32 = 940.0;
+const MENU_H: f32 = 100.0;
 
 /// Widest the Settings window opens (logical px); `show_fitted` derives its
 /// height from this and shrinks both to fit a smaller work area.
@@ -1371,7 +1379,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
                 "menu" => {
                     if let Some(m) = mw.upgrade() {
-                        show_centered(&m, 730.0, 350.0);
+                        show_top_center(&m, MENU_W, MENU_H);
                     }
                 }
                 "history" => {
@@ -1449,7 +1457,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     1 => m.invoke_capture_fullscreen(),
                     2 => m.invoke_capture_window(),
                     3 => m.invoke_capture_record(),
-                    4 => show_centered(&m, 730.0, 350.0),
+                    4 => show_top_center(&m, MENU_W, MENU_H),
                     _ => ocr_region(),
                 }
             } else if let (Some(code), Some(b)) = (rec_code, bw_hk.upgrade()) {
@@ -1480,7 +1488,7 @@ fn main() -> Result<(), slint::PlatformError> {
                         "timer" => m.invoke_capture_timer(),
                         "record" => m.invoke_capture_record(),
                         // Default (incl. unset): open the all-in-one menu.
-                        _ => show_centered(&m, 730.0, 350.0),
+                        _ => show_top_center(&m, MENU_W, MENU_H),
                     }
                 }
                 continue;
@@ -1615,7 +1623,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let m = menu_w.as_weak();
         slint::Timer::single_shot(Duration::from_millis(150), move || {
             if let Some(m) = m.upgrade() {
-                show_centered(&m, 730.0, 350.0);
+                show_top_center(&m, MENU_W, MENU_H);
             }
         });
     }
@@ -1631,7 +1639,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 Some(p) => open_in_viewer(&vw, &vs, p),
                 None => {
                     if let Some(m) = mw.upgrade() {
-                        show_centered(&m, 730.0, 350.0);
+                        show_top_center(&m, MENU_W, MENU_H);
                     }
                 }
             }));

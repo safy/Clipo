@@ -117,6 +117,20 @@ fn center_in(hwnd: HWND, a: RECT, pw: i32, ph: i32) {
     }
 }
 
+/// Gap between the top of the work area and the window, in logical px. Small:
+/// the window carries its own transparent shadow margin, so the visible chrome
+/// already starts further down than this.
+const TOP_GAP: f32 = 8.0;
+
+/// Move a (physical) pw-wide window to the top-centre of work area `a`, on top.
+fn top_center_in(hwnd: HWND, a: RECT, pw: i32, gap: i32) {
+    let x = a.left + (a.right - a.left - pw) / 2;
+    // SAFETY: `hwnd` is valid; SetWindowPos only moves the window.
+    unsafe {
+        let _ = SetWindowPos(hwnd, Some(HWND_TOP), x, a.top + gap, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    }
+}
+
 /// Park a window at the bottom-right of the monitor work area (a small margin
 /// in), on top. Used by the post-capture toast. The window carries its own
 /// transparent shadow margin, so the visible card sits a touch further in.
@@ -263,6 +277,24 @@ pub fn show_centered<T: ComponentHandle + 'static>(c: &T, w: f32, h: f32) {
             let scale = win.scale_factor();
             center_in(hwnd, mi.rcWork, (w * scale) as i32, (h * scale) as i32);
         }
+    }
+    bring_to_front(hwnd);
+}
+
+/// Show a window as a strip across the top of the work area — the all-in-one
+/// bar. Same size-then-place reasoning as `show_centered`; what differs is that
+/// it places on *every* open rather than only a fresh one, because this window
+/// has no drag area and is never meant to be anywhere else. That also puts it
+/// back on the right monitor after the work area changes under it.
+pub fn show_top_center<T: ComponentHandle + 'static>(c: &T, w: f32, h: f32) {
+    let _ = c.show();
+    let win = c.window();
+    disable_dwm_transitions(win);
+    let Some(hwnd) = hwnd_of(win) else { return };
+    win.set_size(slint::LogicalSize::new(w, h));
+    if let Some(mi) = monitor_info(hwnd, false) {
+        let scale = win.scale_factor();
+        top_center_in(hwnd, mi.rcWork, (w * scale) as i32, (TOP_GAP * scale) as i32);
     }
     bring_to_front(hwnd);
 }

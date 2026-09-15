@@ -159,7 +159,7 @@ msgid "Record screen"
 msgstr "Bildschirm aufzeichnen"
 
 msgid "Record area"
-msgstr "Bereich aufnehmen"
+msgstr "Bereich aufzeichnen"
 
 msgid "Settings"
 msgstr "Einstellungen"
