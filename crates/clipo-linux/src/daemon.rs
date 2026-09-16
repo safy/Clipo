@@ -206,6 +206,13 @@ fn capture_then(screens: &Rc<Screens>, shot: Shot, then: Then) {
     });
 }
 
+// The tray handle, once published. Set where it is built and read wherever a
+// recording starts or stops, which is three places now — the tray itself, the
+// menu, and the region flow.
+thread_local! {
+    static TRAY: RefCell<Option<Rc<tray::Tray>>> = const { RefCell::new(None) };
+}
+
 // The recording in progress, if any. On the UI thread like everything else the
 // tray reaches, so a plain `RefCell` is the whole of the synchronisation.
 thread_local! {
@@ -218,6 +225,12 @@ thread_local! {
 /// depends on this state, and letting the two drift is how a menu ends up
 /// offering to start a second recording over the first.
 fn toggle_recording() -> bool {
+    start_or_stop_recording(None)
+}
+
+/// Stop a running recording, or start one cropped to `region` (the whole source
+/// when `None`).
+fn start_or_stop_recording(region: Option<clipo_core::Rect>) -> bool {
     if let Some(recorder) = RECORDER.with(|r| r.borrow_mut().take()) {
         let encoder = recorder.encoder();
         match recorder.stop() {
@@ -237,7 +250,7 @@ fn toggle_recording() -> bool {
     let cfg = clipo_platform::RecordConfig {
         output: capture_dir(&settings).join(paths::capture_name("mp4")),
         fps: settings.fps(),
-        region: None,
+        region,
     };
     let tokens = FileTokenStore(paths::config().join("screencast-token"));
     match clipo_platform::Recorder::start(&tokens, &cfg) {
@@ -311,6 +324,56 @@ fn finish(img: clipo_core::CapturedImage, then: Then) {
     }
 }
 
+/// Record a region: the selection overlay over a frozen frame, then a
+/// recording cropped to whatever was drawn.
+///
+/// The frame is thrown away — it exists so there is something to drag a
+/// rectangle on. The portal cannot be asked for a region, so the crop happens
+/// in the pipeline; see `clipo_platform::RecordConfig::region`.
+fn record_region(screens: &Rc<Screens>) {
+    if RECORDER.with(|r| r.borrow().is_some()) {
+        // Already recording: a second press means stop, exactly as it does from
+        // the tray, and asking for a new region would be nonsense.
+        set_tray_recording(start_or_stop_recording(None));
+        return;
+    }
+
+    let frame = match screens.grab(GrabTarget::FullVirtual) {
+        Ok(f) => f,
+        Err(e) => {
+            tracing::warn!(error = %e, "capture for the recording region");
+            return;
+        }
+    };
+    OVERLAY.with(|cell| {
+        let borrowed = cell.borrow();
+        let Some(overlay) = borrowed.as_ref() else {
+            tracing::error!("the overlay was never built");
+            return;
+        };
+        overlay.set_magnifier(load_settings().magnifier_enabled());
+        let outcome = overlay.show(&frame, move |rect| {
+            if let Some(rect) = rect {
+                set_tray_recording(start_or_stop_recording(Some(rect)));
+            } else {
+                tracing::info!("region recording cancelled");
+            }
+        });
+        if let Err(e) = outcome {
+            tracing::error!(error = %e, "show the overlay");
+        }
+    });
+}
+
+/// Tell the tray's entry which of start/stop it should now offer.
+fn set_tray_recording(recording: bool) {
+    TRAY.with(|t| {
+        if let Some(tray) = t.borrow().as_ref() {
+            tray.set_recording(recording);
+        }
+    });
+}
+
 /// Run a capture from the menu, where every cell has already hidden it.
 fn from_menu(shot: Shot, then: Then) {
     SCREENS.with(|s| {
@@ -350,11 +413,11 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
         capture_screen: Box::new(|| from_menu(Shot::Screen, Then::Deliver)),
         capture_window: Box::new(|| from_menu(Shot::Window, Then::Deliver)),
         extract_text: Box::new(|| from_menu(Shot::Region, Then::ExtractText)),
-        record: Box::new(|| {
-            let recording = toggle_recording();
-            TRAY.with(|t| {
-                if let Some(tray) = t.borrow().as_ref() {
-                    tray.set_recording(recording);
+        record: Box::new(|| set_tray_recording(toggle_recording())),
+        record_region: Box::new(|| {
+            SCREENS.with(|s| {
+                if let Some(screens) = s.borrow().as_ref() {
+                    record_region(screens);
                 }
             });
         }),
@@ -369,12 +432,6 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     // is the whole GNOME case, since the portal refuses an app it cannot
     // identify. Its callbacks arrive on ksni's D-Bus thread, so each one hops
     // to the event loop before touching a window.
-    // Set by the tray build below, and read by its own callbacks: the handle
-    // has to exist before anything can tell it a recording started.
-    thread_local! {
-        static TRAY: RefCell<Option<Rc<tray::Tray>>> = const { RefCell::new(None) };
-    }
-
     let _tray = match tray::build(None, |action| {
         let _ = slint::invoke_from_event_loop(move || match action {
             tray::Action::Menu => windows::show_menu(),
@@ -382,14 +439,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             tray::Action::Quit => {
                 let _ = slint::quit_event_loop();
             }
-            tray::Action::Record => {
-                let recording = toggle_recording();
-                TRAY.with(|t| {
-                    if let Some(tray) = t.borrow().as_ref() {
-                        tray.set_recording(recording);
-                    }
-                });
-            }
+            tray::Action::Record => set_tray_recording(toggle_recording()),
             tray::Action::CaptureRegion | tray::Action::CaptureScreen | tray::Action::CaptureWindow => {
                 let shot = match action {
                     tray::Action::CaptureScreen => Shot::Screen,

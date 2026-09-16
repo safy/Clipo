@@ -75,17 +75,17 @@ pub struct MenuActions {
     pub capture_window: Box<dyn Fn()>,
     pub extract_text: Box<dyn Fn()>,
     pub record: Box<dyn Fn()>,
+    pub record_region: Box<dyn Fn()>,
 }
 
 /// Build the all-in-one menu. Call once, on the UI thread, like `build`.
 ///
-/// Two cells are dimmed rather than dropped: recording a chosen region, which
-/// the portal cannot give (it hands out a whole source), and Settings, whose
-/// actions are still Win32. The grid stays the same eight things Clipo does on
-/// either system — a hole where a cell used to be reads as a bug.
+/// Every cell is live. Recording a region is the one that takes work: the
+/// portal only streams whole sources, so the rectangle is cut in the pipeline
+/// rather than asked for.
 pub fn build_menu(actions: MenuActions) -> Result<(), slint::PlatformError> {
     let menu = MenuWindow::new()?;
-    menu.set_can_record_region(false);
+    menu.set_can_record_region(true);
     menu.set_can_open_settings(true);
 
     // Every cell hides the menu first: it is a launcher, and leaving it over
@@ -101,6 +101,7 @@ pub fn build_menu(actions: MenuActions) -> Result<(), slint::PlatformError> {
     menu.on_capture_window(hide_then(actions.capture_window));
     menu.on_capture_ocr(hide_then(actions.extract_text));
     menu.on_capture_record(hide_then(actions.record));
+    menu.on_capture_record_region(hide_then(actions.record_region));
     menu.on_open_history(|| {
         hide_menu();
         show_history(crate::capture_dir(&load_settings()));

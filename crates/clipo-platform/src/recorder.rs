@@ -250,13 +250,24 @@ impl Drop for SessionGuard {
 }
 
 /// One candidate pipeline, named so the log can say which one ran.
+/// One pipeline to try, and the element that crops it.
+///
+/// The crop is per candidate because where it can happen differs: VA-API does
+/// it on the GPU in `vapostproc`, and keeping it there is what preserves the
+/// DMA-BUF path — a `videocrop` in that pipeline cannot handle DMABuf caps and
+/// would force exactly the download the whole candidate exists to avoid. The
+/// other two are already going through system memory, where `videocrop` is the
+/// right element.
 struct Candidate {
     encoder: &'static str,
     description: &'static str,
+    /// Inserted at `%CROP%`, with `%L%` `%R%` `%T%` `%B%` substituted — the
+    /// pixels to remove from each edge. Empty when recording a whole source.
+    crop: &'static str,
 }
 
-/// In preference order. `%FD%`, `%NODE%`, `%FPS%`, `%KBPS%` and `%OUT%` are
-/// substituted before parsing.
+/// In preference order. `%FD%`, `%NODE%`, `%FPS%`, `%KBPS%`, `%OUT%` and
+/// `%CROP%` are substituted before parsing.
 const CANDIDATES: &[Candidate] = &[
     Candidate {
         encoder: "vah264enc (VA-API, DMA-BUF)",
@@ -267,8 +278,9 @@ const CANDIDATES: &[Candidate] = &[
                       ! valve name=gate drop=false \
                       ! queue leaky=downstream max-size-buffers=4 \
                       ! videorate ! video/x-raw,framerate=%FPS%/1 \
-                      ! vah264enc bitrate=%KBPS% \
+                      ! %CROP%vah264enc bitrate=%KBPS% \
                       ! h264parse ! mp4mux ! filesink location=%OUT%",
+        crop: "vapostproc crop-left=%L% crop-right=%R% crop-top=%T% crop-bottom=%B% ! ",
     },
     Candidate {
         encoder: "nvh264enc (NVENC)",
@@ -276,8 +288,9 @@ const CANDIDATES: &[Candidate] = &[
                       ! valve name=gate drop=false \
                       ! queue leaky=downstream max-size-buffers=4 \
                       ! videorate ! video/x-raw,framerate=%FPS%/1 \
-                      ! videoconvert ! nvh264enc bitrate=%KBPS% \
+                      ! %CROP%videoconvert ! nvh264enc bitrate=%KBPS% \
                       ! h264parse ! mp4mux ! filesink location=%OUT%",
+        crop: "videocrop left=%L% right=%R% top=%T% bottom=%B% ! ",
     },
     Candidate {
         encoder: "x264enc (software)",
@@ -287,10 +300,60 @@ const CANDIDATES: &[Candidate] = &[
                       ! valve name=gate drop=false \
                       ! queue leaky=downstream max-size-buffers=4 \
                       ! videorate ! video/x-raw,framerate=%FPS%/1 \
-                      ! videoconvert ! x264enc bitrate=%KBPS% tune=zerolatency speed-preset=veryfast \
+                      ! %CROP%videoconvert ! x264enc bitrate=%KBPS% tune=zerolatency speed-preset=veryfast \
                       ! h264parse ! mp4mux ! filesink location=%OUT%",
+        crop: "videocrop left=%L% right=%R% top=%T% bottom=%B% ! ",
     },
 ];
+
+/// A region expressed as what to remove from each edge, which is what both
+/// crop elements ask for.
+#[derive(Clone, Copy)]
+struct Insets {
+    left: u32,
+    right: u32,
+    top: u32,
+    bottom: u32,
+    width: u32,
+    height: u32,
+}
+
+impl Insets {
+    /// The insets that leave `rect` of a `w`×`h` stream, or `None` when there
+    /// is nothing to cut.
+    ///
+    /// Intersected with the stream rather than clamped to it: a rectangle that
+    /// starts off-screen selects part of nothing, and sliding it back inside
+    /// would record a region the user did not draw. Both encoders want even
+    /// dimensions, so the remaining box is rounded down to a multiple of two —
+    /// an odd width is a recording that fails at the first frame.
+    fn of(rect: Rect, w: u32, h: u32) -> Option<Self> {
+        let x = rect.x.max(0).unsigned_abs().min(w);
+        let y = rect.y.max(0).unsigned_abs().min(h);
+        let width = (rect.width.min(w.saturating_sub(x))) & !1;
+        let height = (rect.height.min(h.saturating_sub(y))) & !1;
+        if width < 2 || height < 2 || (width == w && height == h) {
+            return None;
+        }
+        Some(Self {
+            left: x,
+            right: w - x - width,
+            top: y,
+            bottom: h - y - height,
+            width,
+            height,
+        })
+    }
+
+    /// The crop element for a candidate, with this region substituted in.
+    fn fill(self, template: &str) -> String {
+        template
+            .replace("%L%", &self.left.to_string())
+            .replace("%R%", &self.right.to_string())
+            .replace("%T%", &self.top.to_string())
+            .replace("%B%", &self.bottom.to_string())
+    }
+}
 
 impl Recorder {
     /// Open a capture session and start recording.
@@ -310,8 +373,15 @@ impl Recorder {
         let (w, h) = opened
             .logical_size()
             .map_or((1920, 1080), |(w, h)| (w.unsigned_abs(), h.unsigned_abs()));
-        let bitrate_kbps = clipo_core::recording_bitrate(w, h, cfg.fps) / 1000;
-        tracing::debug!(w, h, fps = cfg.fps, bitrate_kbps, "recording bitrate");
+
+        // The region, as the four insets the crop elements take. The portal only
+        // ever streams a whole source, so a chosen rectangle is cut here rather
+        // than asked for — and the encoder then sees only the pixels that will
+        // be in the file, which is also what the bitrate is sized from.
+        let crop = cfg.region.and_then(|r| Insets::of(r, w, h));
+        let (enc_w, enc_h) = crop.map_or((w, h), |c| (c.width, c.height));
+        let bitrate_kbps = clipo_core::recording_bitrate(enc_w, enc_h, cfg.fps) / 1000;
+        tracing::debug!(w, h, enc_w, enc_h, fps = cfg.fps, bitrate_kbps, "recording bitrate");
         if let Some(parent) = cfg.output.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -324,7 +394,8 @@ impl Recorder {
                 .replace("%NODE%", &opened.node_id.to_string())
                 .replace("%FPS%", &cfg.fps.to_string())
                 .replace("%KBPS%", &bitrate_kbps.to_string())
-                .replace("%OUT%", &cfg.output.to_string_lossy());
+                .replace("%OUT%", &cfg.output.to_string_lossy())
+                .replace("%CROP%", &crop.map_or_else(String::new, |c| c.fill(candidate.crop)));
 
             match try_pipeline(&description) {
                 Ok(pipeline) => {
@@ -542,6 +613,62 @@ pub fn is_playable(path: &Path) -> bool {
 }
 
 #[cfg(test)]
+mod crop_tests {
+    use super::{Insets, Rect};
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> Rect {
+        Rect { x, y, width, height }
+    }
+
+    #[test]
+    fn the_insets_leave_the_requested_box() {
+        let c = Insets::of(rect(100, 50, 800, 600), 1920, 1080).expect("a box inside the stream");
+        assert_eq!((c.left, c.top), (100, 50));
+        assert_eq!((c.width, c.height), (800, 600));
+        // What is left of the stream on the far side.
+        assert_eq!((c.right, c.bottom), (1920 - 900, 1080 - 650));
+    }
+
+    #[test]
+    fn a_whole_stream_is_not_a_crop() {
+        // Nothing to cut: the pipeline is built without a crop element at all,
+        // which is what keeps the DMA-BUF path intact for a full-screen recording.
+        assert!(Insets::of(rect(0, 0, 1920, 1080), 1920, 1080).is_none());
+    }
+
+    #[test]
+    fn odd_dimensions_are_rounded_down_to_even() {
+        // H.264 chroma subsampling needs even dimensions; an odd one fails at
+        // the first frame, which is a recording that never starts.
+        let c = Insets::of(rect(0, 0, 801, 601), 1920, 1080).expect("an odd box");
+        assert_eq!((c.width, c.height), (800, 600));
+    }
+
+    #[test]
+    fn a_region_running_off_the_edge_is_intersected() {
+        // Not slid back inside: that would record a rectangle nobody drew.
+        let c = Insets::of(rect(1800, 1000, 400, 400), 1920, 1080).expect("a partial box");
+        assert_eq!((c.left, c.width), (1800, 120));
+        assert_eq!((c.top, c.height), (1000, 80));
+        assert_eq!((c.right, c.bottom), (0, 0));
+    }
+
+    #[test]
+    fn a_region_off_the_stream_selects_nothing() {
+        assert!(Insets::of(rect(4000, 4000, 100, 100), 1920, 1080).is_none());
+    }
+
+    #[test]
+    fn the_template_gets_the_four_edges() {
+        let c = Insets::of(rect(10, 20, 100, 200), 640, 480).expect("a box");
+        assert_eq!(
+            c.fill("videocrop left=%L% right=%R% top=%T% bottom=%B% ! "),
+            "videocrop left=10 right=530 top=20 bottom=260 ! "
+        );
+    }
+}
+
+#[cfg(test)]
 mod timeline_tests {
     use super::*;
 
@@ -656,15 +783,22 @@ mod tests {
     fn every_placeholder_is_substituted() {
         // A missed placeholder reaches GStreamer as a literal and fails with a
         // parse error that says nothing about the real cause.
-        for c in CANDIDATES {
-            let filled = c
-                .description
-                .replace("%FD%", "7")
-                .replace("%NODE%", "42")
-                .replace("%FPS%", "30")
-                .replace("%KBPS%", "8000")
-                .replace("%OUT%", "/tmp/x.mp4");
-            assert!(!filled.contains('%'), "unsubstituted placeholder in {}", c.encoder);
+        let crop = Insets::of(Rect { x: 10, y: 10, width: 100, height: 100 }, 1920, 1080)
+            .expect("a box inside the stream");
+        // Both ways a recording starts: cropped to a region, and not cropped at
+        // all — where %CROP% has to vanish rather than become an empty element.
+        for cropped in [true, false] {
+            for c in CANDIDATES {
+                let filled = c
+                    .description
+                    .replace("%FD%", "7")
+                    .replace("%NODE%", "42")
+                    .replace("%FPS%", "30")
+                    .replace("%KBPS%", "8000")
+                    .replace("%OUT%", "/tmp/x.mp4")
+                    .replace("%CROP%", &if cropped { crop.fill(c.crop) } else { String::new() });
+                assert!(!filled.contains('%'), "unsubstituted placeholder in {}", c.encoder);
+            }
         }
     }
 
