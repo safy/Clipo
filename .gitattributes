@@ -19,6 +19,12 @@
 *.nsi  text eol=crlf
 *.rc   text eol=crlf
 
+# Shell scripts: LF everywhere, including a Windows checkout. install.sh is
+# read by /bin/sh on a Linux machine that may be looking at this very working
+# tree over a mount, and a CR at the end of every line makes it a syntax error
+# at the first . Nothing on Windows runs these.
+*.sh   text eol=lf
+
 # Binaries — never touch. The .rgba is a raw pixel buffer (the tray icon baked
 # at build time); a stray CRLF rewrite in it would corrupt the image.
 *.png  binary

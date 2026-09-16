@@ -58,9 +58,15 @@ impl ksni::Tray for ClipoTray {
     }
 
     fn icon_name(&self) -> String {
-        // A themed name, used when no pixmap is supplied. Every icon theme
-        // ships this one, so the item is never blank.
-        "applets-screenshooter".to_owned()
+        // The app id: install.sh drops assets/brand.svg into the hicolor theme
+        // under exactly this name, so the desktop resolves the app's own mark at
+        // whatever size it draws the item. A themed fallback covers a binary
+        // that was never installed, so the item is never blank.
+        if clipo_platform::autostart::icon_installed() {
+            clipo_platform::autostart::APP_ID.to_owned()
+        } else {
+            "applets-screenshooter".to_owned()
+        }
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {

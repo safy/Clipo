@@ -56,6 +56,24 @@ pub fn installed_exec() -> PathBuf {
         .join("clipo")
 }
 
+/// Where the installer puts the app's icon: one scalable file in the hicolor
+/// theme, named for the app id, which is how both the desktop entry and the
+/// tray item ask for it.
+#[must_use]
+pub fn icon_path() -> PathBuf {
+    dirs::data_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("icons/hicolor/scalable/apps")
+        .join(format!("{APP_ID}.svg"))
+}
+
+/// Whether that icon is installed. Asked before naming it: a themed name that
+/// resolves to nothing leaves a blank tray item, which reads as a bug.
+#[must_use]
+pub fn icon_installed() -> bool {
+    icon_path().is_file()
+}
+
 /// Whether the app is running from where it was installed.
 ///
 /// Managing autostart from anywhere else is how a login entry ends up naming a

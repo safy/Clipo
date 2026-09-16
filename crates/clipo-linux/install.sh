@@ -20,14 +20,19 @@ fi
 
 APP_ID=dev.ohgawa.Clipo
 BIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/clipo"
+ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
 DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 
 echo "building ($PROFILE)…"
 cargo build -p clipo-linux $CARGO_ARGS
 
-mkdir -p "$BIN_DIR" "$DESKTOP_DIR"
+mkdir -p "$BIN_DIR" "$DESKTOP_DIR" "$ICON_DIR"
 install -m 755 "$TARGET_DIR/$PROFILE/clipo" "$BIN_DIR/clipo"
+
+# The mark, as the vector it was drawn as: the desktop rasterises it at whatever
+# size it needs, which is every size, and the tray asks for it by the same name.
+install -m 644 assets/brand.svg "$ICON_DIR/$APP_ID.svg"
 
 # StartupNotify=false because the daemon shows no window of its own: with it on,
 # the shell would spin a launch cursor until it gave up.
@@ -38,7 +43,7 @@ Name=Clipo
 GenericName=Screenshot tool
 Comment=Capture a region of the screen
 Exec=$BIN_DIR/clipo
-Icon=applets-screenshooter
+Icon=$APP_ID
 Terminal=false
 StartupNotify=false
 Categories=Graphics;Utility;
@@ -50,14 +55,16 @@ MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;
 DESKTOP
 
 update-desktop-database "$DESKTOP_DIR" 2>/dev/null || true
+gtk-update-icon-cache -qtf "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" 2>/dev/null || true
 
 echo
 echo "installed:"
 echo "  $BIN_DIR/clipo"
 echo "  $DESKTOP_DIR/$APP_ID.desktop"
+echo "  $ICON_DIR/$APP_ID.svg"
 echo
 echo "Launch it from your applications menu — NOT from this terminal."
 echo "Only a desktop-launched process gets the app identity the shortcut"
 echo "portal requires."
 echo
-echo "To remove:  rm -rf '$BIN_DIR' '$DESKTOP_DIR/$APP_ID.desktop'"
+echo "To remove:  rm -rf '$BIN_DIR' '$DESKTOP_DIR/$APP_ID.desktop' '$ICON_DIR/$APP_ID.svg'"

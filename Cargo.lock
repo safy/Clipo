@@ -1049,6 +1049,7 @@ dependencies = [
  "clipo-core",
  "clipo-editor",
  "clipo-image",
+ "clipo-net",
  "clipo-ocr",
  "clipo-platform",
  "clipo-selection",
