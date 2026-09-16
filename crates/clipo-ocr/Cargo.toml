@@ -1,0 +1,28 @@
+[package]
+name = "clipo-ocr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clipo-core.workspace = true
+clipo-image.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[target.'cfg(not(windows))'.dependencies]
+# The engine, and the runtime it runs on. Carried because Linux has no system
+# OCR to borrow; Windows keeps Windows.Media.Ocr, which is free and covers more
+# languages than any model this size could.
+ocrs = "0.13"
+rten = "0.26"
+clipo-net.workspace = true
+clipo-platform.workspace = true
+
+[dev-dependencies]
+tracing-subscriber = "0.3"

@@ -1,14 +1,10 @@
 use std::process::Command;
 
 fn main() {
-    // Bundle the gettext .po translations (lang/<code>/LC_MESSAGES/clipo.po)
-    // into the binary so the UI switches language at runtime. No per-component
-    // translation context — the .po are keyed by the plain English string.
-    let cfg = slint_build::CompilerConfiguration::new()
-        .with_bundled_translations("lang")
-        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
-    slint_build::compile_with_config("ui/app.slint", cfg).expect("compile app.slint");
-    println!("cargo:rerun-if-changed=lang");
+    // The Slint markup is compiled by the clipo-ui crate now, not here, so both
+    // shells can use the same windows instead of only the one whose build
+    // script happened to own them. Nothing about the UI moved — ui/*.slint and
+    // lang/*.po are where they were.
 
     // Embed the brand icon as the Windows exe/taskbar/Explorer icon. Pure
     // compile-time resource linking — zero runtime cost.

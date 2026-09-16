@@ -19,7 +19,43 @@ authors = ["Ohgawa"]
 clipo-core = { path = "crates/clipo-core" }
 clipo-capture = { path = "crates/clipo-capture" }
 clipo-overlay = { path = "crates/clipo-overlay" }
+# The platform-free half of the editor. Unlike the crates above it builds on any
+# OS, so `cargo test -p clipo-image` runs on Linux too — which is exactly how we
+# keep it honest: the day something Win32 leaks in, that build stops compiling.
+clipo-image = { path = "crates/clipo-image" }
+# AWS SigV4 + endpoint parsing for the bring-your-own-keys upload. Also builds
+# anywhere; only the sockets under it are platform-specific.
+clipo-net = { path = "crates/clipo-net" }
+# The platform seam: coarse-grained, so it is crossed once per user action
+# rather than once per frame. See the crate docs for why that matters.
+clipo-platform = { path = "crates/clipo-platform" }
+# The selection overlay. Not platform code — both systems draw it themselves —
+# so it is one implementation that happens to build anywhere Slint does.
+clipo-selection = { path = "crates/clipo-selection" }
+# The settings schema and its persistence. What *acts* on a setting — autostart,
+# file association, self-update — stays platform-side; the shape does not.
+# Every window the app shows, compiled once and shared by both shells.
+clipo-ui = { path = "crates/clipo-ui" }
+# The annotation editor's callback wiring; the maths is in clipo-image.
+clipo-editor = { path = "crates/clipo-editor" }
+clipo-settings = { path = "crates/clipo-settings" }
+# The Linux shell. Staging only — it merges into the root package once
+# src/main.rs composes the seam instead of calling Win32 directly.
+clipo-ocr = { path = "crates/clipo-ocr" }
+clipo-linux = { path = "crates/clipo-linux" }
 thiserror = "2"
+# Shared with clipo-image, so the version lives here rather than in two manifests.
+tiny-skia = "0.11"
+ab_glyph = "0.2"
+# Shared with clipo-net (SigV4 timestamps) and the root package (history date
+# bucketing). Same reason: one version, one manifest.
+sha2 = "0.10"
+hmac = "0.12"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# Clipboard, shared by the root package and clipo-platform.
+arboard = "3"
+# Platform-correct base directories, shared by the root package and the seam.
+dirs = "5"
 tracing = "0.1"
 serde = { version = "1", features = ["derive"] }
 parking_lot = "0.12"
@@ -88,21 +124,28 @@ raw-window-handle = "0.6"
 clipo-core = { workspace = true }
 clipo-capture = { workspace = true }
 clipo-overlay = { workspace = true }
-dirs = "5"
-arboard = "3"
+# The editor's pixel/geometry/glyph core. src/editor.rs is now just the Slint
+# wiring around it, and re-exports it wholesale so `use editor::…` still works.
+clipo-image = { workspace = true }
+# SigV4 signing and endpoint resolution for the upload. src/upload.rs is now
+# only the WinHTTP transport under it.
+clipo-net = { workspace = true }
+# The settings schema. src/settings.rs is now only what acts on a setting.
+clipo-settings = { workspace = true }
+# Every window, compiled once here rather than by this package's build script.
+clipo-ui = { workspace = true }
+# The editor's window wiring, shared with the Linux shell.
+clipo-editor = { workspace = true }
+dirs = { workspace = true }
+arboard = { workspace = true }
 # Local-calendar date bucketing for the history (Today/Yesterday/month names).
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono = { workspace = true }
 # Recoverable delete — captures go to the Recycle Bin, not gone for good.
 trash = "5"
 # Native folder picker for the capture-folder setting.
 rfd = "0.15"
-# Lightweight pure-Rust glyph rasterizer for the editor's text tool.
-ab_glyph = "0.2"
 # GIF frame decoding for the viewer's in-app animation (gif feature only).
 image = { version = "0.25", default-features = false, features = ["gif"] }
-# Bring-your-own-keys S3/R2 upload: hand-rolled AWS SigV4 over WinHTTP.
-sha2 = "0.10"
-hmac = "0.12"
 # Decode the base64 PNG data URLs the engine returns for window-picker icons.
 base64 = "0.22"
 # Verify the minisign signature of a downloaded update installer before running
@@ -120,7 +163,6 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tiny-skia = "0.11"
 tray-icon = "0.20"
 # Global hotkeys (region/fullscreen/window/record/menu), same ecosystem as tray-icon.
 global-hotkey = "0.6"
@@ -141,8 +183,8 @@ windows = { version = "0.59", features = [
 ] }
 
 [build-dependencies]
-slint-build = "1"
 # Embeds app.rc (the brand .ico) as the exe/taskbar icon — compile-time only.
+# slint-build is gone: clipo-ui compiles the markup now.
 embed-resource = "3"
 
 # Strict bar: pedantic + nursery, with noisy-lint allowances (doc/naming lints

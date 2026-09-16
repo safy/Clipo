@@ -4,7 +4,6 @@ mod audio;
 mod clipboard;
 mod clock;
 mod cursor;
-mod encode;
 mod engine;
 mod ffmpeg;
 mod ocr;
@@ -14,7 +13,10 @@ mod window_picker;
 
 pub use clipboard::copy_image_to_clipboard;
 pub use clock::MasterClock;
-pub use encode::{
+// Encoding moved to clipo-image, which builds on any OS — it is `image` crate
+// work and was only ever in here by accident of history. Re-exported so every
+// `clipo_capture::save_png` call site in the app is untouched by the move.
+pub use clipo_image::{
     CAPTURE_JPEG_QUALITY, decode_bgra_from_bytes, decode_to_bgra, save_jpeg, save_png,
     save_thumbnail_jpeg,
 };

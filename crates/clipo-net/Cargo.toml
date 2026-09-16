@@ -1,0 +1,39 @@
+# AWS Signature V4 for the bring-your-own-keys S3/R2 upload, plus the endpoint
+# and error parsing around it — everything about talking to an S3 bucket except
+# the sockets.
+#
+# The transport stays platform-side (WinHTTP today, rustls on Linux later).
+# What lives here is pure string and hash work: the half that is genuinely hard
+# to get right, and that used to sit inline inside a function whose second line
+# opens a WinHTTP handle — so none of it could be tested at all.
+[package]
+name = "clipo-net"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sha2.workspace = true
+hmac.workspace = true
+# UTC civil date for the x-amz-date / credential-scope stamps. Already in the
+# tree for the history's date bucketing, so this costs no binary size — and a
+# hand-rolled days-to-calendar conversion would put a leap-year bug one day a
+# year away from breaking every upload.
+chrono.workspace = true
+thiserror.workspace = true
+
+# The transport, on everything that is not Windows. Windows keeps WinHTTP in
+# src/upload.rs: it is already written, already works, and needs no bundled TLS
+# stack — which matters for a project whose manifest counts kilobytes. rustls is
+# what the other side has instead of a system HTTP client.
+#
+# Asymmetric on purpose and temporarily: when src/main.rs composes the seam
+# rather than calling Win32 directly, the WinHTTP half moves in here beside this
+# one and `upload` becomes a single cfg-selected function.
+[target.'cfg(not(windows))'.dependencies]
+ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }

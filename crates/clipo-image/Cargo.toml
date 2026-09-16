@@ -1,0 +1,51 @@
+# The platform-free half of the annotation editor: image compositing
+# (background / shadow / blur / crop / resize), shape geometry + hit-testing,
+# and glyph rasterisation.
+#
+# Extracted verbatim from src/editor.rs, which kept only the ~110 lines that
+# actually touch Slint. Nothing in here knows what OS it runs on — that is the
+# point, and `cargo test -p clipo-image` on Linux is what proves it.
+[package]
+name = "clipo-image"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+# Deliberately NOT `[lints] workspace = true`: this is the root package's bar,
+# copied verbatim, because this is the root package's code. The cast allowances
+# exist for the reason stated there — pixel and coordinate maths casts on every
+# other line, plus the r/g/b/x/y/w/h identifiers that go with them. Inheriting
+# the leaner workspace set instead buried 156 deliberate casts in noise, and
+# promoting these allowances up to the workspace would have quietly lowered the
+# bar on the three vendored capture crates, which allow casts per-file today.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+doc_markdown = "allow"
+too_long_first_doc_paragraph = "allow"
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+many_single_char_names = "allow"
+struct_excessive_bools = "allow"
+too_many_lines = "allow"
+
+[dependencies]
+clipo-core.workspace = true
+tiny-skia.workspace = true
+ab_glyph.workspace = true
+# PNG/JPEG encode and decode for captures and thumbnails. Pure format work —
+# it was only ever inside the Win32 capture crate by accident of history.
+image.workspace = true
+# encode.rs traces its own timings; the app's subscriber picks them up.
+tracing.workspace = true

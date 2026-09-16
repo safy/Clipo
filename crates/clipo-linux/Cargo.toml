@@ -1,0 +1,56 @@
+# The Linux shell: a daemon that wires the shared crates together.
+#
+# A staging artifact, not a fork. Everything of substance lives in the crates
+# it composes — capture, selection, image ops, platform integration — and this
+# is only the wiring plus a main loop. When src/main.rs stops calling Win32
+# directly and starts composing the same pieces, the two become one binary and
+# this goes away.
+#
+# It exists now for a reason measurement forced: global shortcuts need the app
+# to be a real, installed application with an identity, so the last open
+# question cannot be answered by an `example`.
+[package]
+name = "clipo-linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "clipo_linux"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clipo"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clipo-core.workspace = true
+clipo-image.workspace = true
+clipo-platform.workspace = true
+clipo-selection.workspace = true
+clipo-settings.workspace = true
+clipo-ui.workspace = true
+clipo-editor.workspace = true
+clipo-ocr.workspace = true
+chrono.workspace = true
+slint = "1"
+tracing.workspace = true
+tracing-subscriber = "0.3"
+
+# The tray icon, as StatusNotifierItem over D-Bus. Not `tray-icon`: its menu
+# layer links libxdo, which is X11 automation tooling, and pulling an X server
+# dependency into a Wayland-only build to draw a menu is backwards. ksni speaks
+# the protocol directly, and the menu is part of that protocol.
+#
+# Behind a target gate, and with a runtime feature on, for the two reasons
+# Zerem's is: a Windows `cargo check --workspace` otherwise builds this
+# Linux-only daemon, and the zbus underneath ksni does not compile at all with
+# neither of its runtime features selected — which is exactly how that check
+# failed.
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
