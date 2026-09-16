@@ -39,12 +39,8 @@ pub fn gif_available() -> bool {
     clipo_capture::locate_ffmpeg().is_some()
 }
 
-/// Recording bitrate (bps): w·h·fps_shoulder·0.1, clamped to [2, 80] Mbps.
-pub fn recording_bitrate(w: u32, h: u32, fps: u32) -> u32 {
-    let shoulder = 30 + fps.saturating_sub(30) / 2;
-    let bps = u64::from(w) * u64::from(h) * u64::from(shoulder) / 10;
-    bps.clamp(2_000_000, 80_000_000) as u32
-}
+pub use clipo_core::recording_bitrate;
+
 
 /// Start recording `rect` (system audio on, mic off) → (recorder, path, rect).
 /// Shared by the record trigger and Restart.

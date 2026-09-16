@@ -261,6 +261,15 @@ pub fn open_recording_stream(
     runtime.block_on(open_session(tokens, Source::Monitor))
 }
 
+impl OpenStream {
+    /// The size the portal negotiated, when it reported one. `None` is normal:
+    /// the stream still runs, and the caller falls back to a default.
+    #[must_use]
+    pub const fn logical_size(&self) -> Option<(i32, i32)> {
+        self.geometry.logical_size
+    }
+}
+
 pub struct OpenStream {
     /// Held so it can be closed explicitly; ashpd's Session has no Drop impl.
     pub session: ashpd::desktop::Session<ashpd::desktop::screencast::Screencast>,

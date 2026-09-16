@@ -129,7 +129,6 @@ pub enum RecordError {
 pub struct RecordConfig {
     pub output: PathBuf,
     pub fps: u32,
-    pub bitrate_kbps: u32,
     /// Reserved: the portal records a whole source, so cropping to a region
     /// happens downstream. Carried so the caller's intent is not lost.
     pub region: Option<Rect>,
@@ -304,6 +303,15 @@ impl Recorder {
         gst::init().map_err(|e| RecordError::Failed(format!("gstreamer init: {e}")))?;
 
         let opened = crate::linux::open_recording_stream(tokens)?;
+
+        // Derived, not passed in: the size is the portal's answer and only this
+        // side of the call has it. 1080p when the portal reported none, which is
+        // the common resolution and a safe floor for the clamp either way.
+        let (w, h) = opened
+            .logical_size()
+            .map_or((1920, 1080), |(w, h)| (w.unsigned_abs(), h.unsigned_abs()));
+        let bitrate_kbps = clipo_core::recording_bitrate(w, h, cfg.fps) / 1000;
+        tracing::debug!(w, h, fps = cfg.fps, bitrate_kbps, "recording bitrate");
         if let Some(parent) = cfg.output.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -315,7 +323,7 @@ impl Recorder {
                 .replace("%FD%", &opened.fd.as_raw_fd().to_string())
                 .replace("%NODE%", &opened.node_id.to_string())
                 .replace("%FPS%", &cfg.fps.to_string())
-                .replace("%KBPS%", &cfg.bitrate_kbps.to_string())
+                .replace("%KBPS%", &bitrate_kbps.to_string())
                 .replace("%OUT%", &cfg.output.to_string_lossy());
 
             match try_pipeline(&description) {

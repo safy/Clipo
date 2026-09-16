@@ -46,7 +46,6 @@ fn main() {
     let cfg = RecordConfig {
         output: output.clone(),
         fps: 30,
-        bitrate_kbps: 8000,
         region: None,
     };
 

@@ -184,44 +184,73 @@ fn capture(screens: &Rc<Screens>, shot: Shot) {
         };
         overlay.set_magnifier(load_settings().magnifier_enabled());
         let source = frame.clone();
-        let show = overlay.show(&frame, move |rect| {
+        let outcome = overlay.show(&frame, move |rect| {
             if let Some(rect) = rect {
                 deliver(&clipo_image::crop(&source, rect));
             } else {
                 tracing::info!("selection cancelled");
             }
         });
-        if let Err(e) = show {
+        if let Err(e) = outcome {
             tracing::error!(error = %e, "show the overlay");
         }
     });
 }
 
-pub fn main() -> Result<(), Box<dyn std::error::Error>> {
-    install_logging();
-    println!("Clipo (Linux) — press a shortcut to capture, Ctrl+C to quit.\n");
+// The recording in progress, if any. On the UI thread like everything else the
+// tray reaches, so a plain `RefCell` is the whole of the synchronisation.
+thread_local! {
+    static RECORDER: RefCell<Option<clipo_platform::Recorder>> = const { RefCell::new(None) };
+}
 
-    // Say so before anything else: with no watcher there is no icon, no window
-    // and no other sign the daemon started.
-    let tray_support = clipo_platform::tray_support();
-    if let Some(advice) = tray_support.advice() {
-        println!("note: {advice}\n");
+/// Start recording, or finish the one that is running.
+///
+/// One entry point for both because the tray offers one entry: what it says
+/// depends on this state, and letting the two drift is how a menu ends up
+/// offering to start a second recording over the first.
+fn toggle_recording() -> bool {
+    if let Some(recorder) = RECORDER.with(|r| r.borrow_mut().take()) {
+        let encoder = recorder.encoder();
+        match recorder.stop() {
+            Ok(path) => {
+                let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("recording");
+                println!("saved {}", path.display());
+                if let Err(e) = clipo_platform::notify("Recording saved", name) {
+                    tracing::warn!(error = %e, "notify");
+                }
+            }
+            Err(e) => tracing::error!(error = %e, encoder, "finish the recording"),
+        }
+        return false;
     }
 
     let settings = load_settings();
-    println!("settings: {}", clipo_settings::settings_path().display());
-    println!(
-        "captures: {}  ({})\n",
-        capture_dir(&settings).display(),
-        if settings.image_format == 1 { "JPEG" } else { "PNG" }
-    );
+    let cfg = clipo_platform::RecordConfig {
+        output: capture_dir(&settings).join(paths::capture_name("mp4")),
+        fps: settings.fps(),
+        region: None,
+    };
+    let tokens = FileTokenStore(paths::config().join("screencast-token"));
+    match clipo_platform::Recorder::start(&tokens, &cfg) {
+        Ok(recorder) => {
+            println!("recording to {}  ({})", cfg.output.display(), recorder.encoder());
+            RECORDER.with(|r| *r.borrow_mut() = Some(recorder));
+            true
+        }
+        Err(e) => {
+            // A refused consent dialog arrives here too, and is not a fault.
+            tracing::warn!(error = %e, "start recording");
+            false
+        }
+    }
+}
 
-    let screens = Rc::new(Screens::new(Box::new(FileTokenStore(
-        paths::config().join("screencast-token"),
-    ))));
-    OVERLAY.with(|cell| *cell.borrow_mut() = Some(Selection::new().expect("build the overlay")));
-    windows::build().expect("build the gallery windows");
-
+/// Ask the compositor for this build's shortcuts and report what it granted.
+///
+/// Separate from `main` because the answer is three cases and each one has
+/// something to say: none bound, some bound (with the triggers it chose), or
+/// a portal that refused outright and why.
+fn install_shortcuts() {
     match clipo_platform::bind_shortcuts(&shortcut_specs(), |id| {
         // Off the UI thread. Everything the handler touches — the overlay, the
         // Slint window — must be reached from the event loop, so hop.
@@ -260,6 +289,33 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!();
         }
     }
+}
+pub fn main() -> Result<(), Box<dyn std::error::Error>> {
+    install_logging();
+    println!("Clipo (Linux) — press a shortcut to capture, Ctrl+C to quit.\n");
+
+    // Say so before anything else: with no watcher there is no icon, no window
+    // and no other sign the daemon started.
+    let tray_support = clipo_platform::tray_support();
+    if let Some(advice) = tray_support.advice() {
+        println!("note: {advice}\n");
+    }
+
+    let settings = load_settings();
+    println!("settings: {}", clipo_settings::settings_path().display());
+    println!(
+        "captures: {}  ({})\n",
+        capture_dir(&settings).display(),
+        if settings.image_format == 1 { "JPEG" } else { "PNG" }
+    );
+
+    let screens = Rc::new(Screens::new(Box::new(FileTokenStore(
+        paths::config().join("screencast-token"),
+    ))));
+    OVERLAY.with(|cell| *cell.borrow_mut() = Some(Selection::new().expect("build the overlay")));
+    windows::build().expect("build the gallery windows");
+
+    install_shortcuts();
 
     SCREENS.with(|s| *s.borrow_mut() = Some(screens));
 
@@ -267,11 +323,25 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     // is the whole GNOME case, since the portal refuses an app it cannot
     // identify. Its callbacks arrive on ksni's D-Bus thread, so each one hops
     // to the event loop before touching a window.
+    // Set by the tray build below, and read by its own callbacks: the handle
+    // has to exist before anything can tell it a recording started.
+    thread_local! {
+        static TRAY: RefCell<Option<Rc<tray::Tray>>> = const { RefCell::new(None) };
+    }
+
     let _tray = match tray::build(None, |action| {
         let _ = slint::invoke_from_event_loop(move || match action {
             tray::Action::History => windows::show_history(capture_dir(&load_settings())),
             tray::Action::Quit => {
                 let _ = slint::quit_event_loop();
+            }
+            tray::Action::Record => {
+                let recording = toggle_recording();
+                TRAY.with(|t| {
+                    if let Some(tray) = t.borrow().as_ref() {
+                        tray.set_recording(recording);
+                    }
+                });
             }
             tray::Action::CaptureRegion | tray::Action::CaptureScreen | tray::Action::CaptureWindow => {
                 let shot = match action {
@@ -289,6 +359,8 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     }) {
         Ok(Some(tray)) => {
             println!("tray: icon published\n");
+            let tray = Rc::new(tray);
+            TRAY.with(|t| *t.borrow_mut() = Some(Rc::clone(&tray)));
             Some(tray)
         }
         Ok(None) => None,

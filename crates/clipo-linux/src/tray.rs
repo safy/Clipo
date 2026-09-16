@@ -31,6 +31,9 @@ pub enum Action {
     CaptureRegion,
     CaptureScreen,
     CaptureWindow,
+    /// Start recording, or stop the one running — the same entry, because the
+    /// menu already says which of the two it will do.
+    Record,
     History,
     Quit,
 }
@@ -39,6 +42,8 @@ pub enum Action {
 struct ClipoTray {
     icon: Option<ksni::Icon>,
     on_action: std::sync::Arc<dyn Fn(Action) + Send + Sync>,
+    /// Drives the label of the record entry, and nothing else.
+    recording: bool,
 }
 
 impl ksni::Tray for ClipoTray {
@@ -79,6 +84,11 @@ impl ksni::Tray for ClipoTray {
             item("Capture screen", Action::CaptureScreen),
             item("Capture window", Action::CaptureWindow),
             MenuItem::Separator,
+            item(
+                if self.recording { "Stop recording" } else { "Record screen" },
+                Action::Record,
+            ),
+            MenuItem::Separator,
             item("History", Action::History),
             MenuItem::Separator,
             item("Quit Clipo", Action::Quit),
@@ -89,7 +99,15 @@ impl ksni::Tray for ClipoTray {
 /// A live tray item. Dropping the handle removes the icon, so the caller keeps
 /// it for as long as the daemon runs.
 pub struct Tray {
-    _handle: ksni::blocking::Handle<ClipoTray>,
+    handle: ksni::blocking::Handle<ClipoTray>,
+}
+
+impl Tray {
+    /// Tell the menu whether a recording is running, so its entry reads "Stop
+    /// recording" while one is. The item is redrawn by the desktop, not by us.
+    pub fn set_recording(&self, recording: bool) {
+        self.handle.update(|tray: &mut ClipoTray| tray.recording = recording);
+    }
 }
 
 /// Publish the tray icon, or report that this desktop shows none.
@@ -109,9 +127,10 @@ pub fn build(
     ClipoTray {
         icon: icon_path.and_then(load_icon),
         on_action: std::sync::Arc::new(on_action),
+        recording: false,
     }
     .spawn()
-    .map(|handle| Some(Tray { _handle: handle }))
+    .map(|handle| Some(Tray { handle }))
     .map_err(|e| e.to_string())
 }
 
@@ -145,6 +164,8 @@ mod tests {
         let all = [
             Action::CaptureRegion,
             Action::CaptureScreen,
+            Action::CaptureWindow,
+            Action::Record,
             Action::History,
             Action::Quit,
         ];
@@ -172,6 +193,7 @@ mod tests {
         let tray = ClipoTray {
             icon: None,
             on_action: std::sync::Arc::new(|_| {}),
+            recording: false,
         };
         assert_eq!(
             ksni::Tray::id(&tray),
