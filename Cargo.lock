@@ -1056,6 +1056,7 @@ dependencies = [
  "clipo-settings",
  "clipo-ui",
  "ksni",
+ "rfd",
  "slint",
  "tracing",
  "tracing-subscriber",
@@ -1149,8 +1150,10 @@ name = "clipo-ui"
 version = "0.1.2"
 dependencies = [
  "clipo-core",
+ "clipo-settings",
  "slint",
  "slint-build",
+ "tracing",
 ]
 
 [[package]]
