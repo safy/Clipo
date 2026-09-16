@@ -24,7 +24,7 @@
 // modules, and a bin that re-declares them compiles each file a second time.
 // Imported by name, so every `tray::…` and `windows::…` call below reads as it
 // did when they were `mod` items.
-use clipo_linux::{tray, windows};
+use clipo_linux::{capture_dir, tray, windows};
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -32,7 +32,7 @@ use std::time::Instant;
 
 use clipo_platform::{paths, FileTokenStore, GrabTarget, Screens, ShortcutSpec};
 use clipo_selection::Selection;
-use clipo_settings::{load_settings, Settings};
+use clipo_settings::load_settings;
 
 /// The actions this build offers, with the triggers to ask the compositor for.
 /// It may assign something else; what it chose is reported at startup.
@@ -52,6 +52,11 @@ fn shortcut_specs() -> Vec<ShortcutSpec> {
             id: "capture-window".into(),
             description: "Capture a window".into(),
             preferred: "ALT+Print".into(),
+        },
+        ShortcutSpec {
+            id: "menu".into(),
+            description: "Open Clipo's menu".into(),
+            preferred: "CTRL+SHIFT+c".into(),
         },
         ShortcutSpec {
             id: "history".into(),
@@ -80,15 +85,6 @@ fn install_logging() {
         .with_target(false)
         .compact()
         .try_init();
-}
-
-/// Where captures go: the user's chosen folder, or the platform default.
-fn capture_dir(settings: &Settings) -> std::path::PathBuf {
-    settings
-        .capture_folder
-        .as_ref()
-        .filter(|s| !s.is_empty())
-        .map_or_else(paths::captures, std::path::PathBuf::from)
 }
 
 /// Save, copy and announce a finished capture. Everything after the pixels.
@@ -144,6 +140,14 @@ fn deliver(img: &clipo_core::CapturedImage) {
     windows::show_viewer(&path);
 }
 
+/// What happens to the pixels once they are taken: the ordinary path saves,
+/// copies and shows them; Extract text reads them and keeps nothing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Then {
+    Deliver,
+    ExtractText,
+}
+
 /// What a capture is aimed at. The picker for a window is the portal's own, so
 /// that case reaches the backend as a target rather than as a UI of ours.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -155,6 +159,11 @@ enum Shot {
 
 /// Run one capture. On the UI thread, always.
 fn capture(screens: &Rc<Screens>, shot: Shot) {
+    capture_then(screens, shot, Then::Deliver);
+}
+
+/// The same, saying what to do with the result.
+fn capture_then(screens: &Rc<Screens>, shot: Shot, then: Then) {
     let t = Instant::now();
     let target = if shot == Shot::Window {
         GrabTarget::InteractiveWindow
@@ -172,7 +181,7 @@ fn capture(screens: &Rc<Screens>, shot: Shot) {
     tracing::info!(ms = t.elapsed().as_millis(), "screen frozen");
 
     if shot != Shot::Region {
-        deliver(&frame);
+        finish(frame, then);
         return;
     }
 
@@ -186,7 +195,7 @@ fn capture(screens: &Rc<Screens>, shot: Shot) {
         let source = frame.clone();
         let outcome = overlay.show(&frame, move |rect| {
             if let Some(rect) = rect {
-                deliver(&clipo_image::crop(&source, rect));
+                finish(clipo_image::crop(&source, rect), then);
             } else {
                 tracing::info!("selection cancelled");
             }
@@ -259,6 +268,10 @@ fn install_shortcuts() {
                 windows::show_history(capture_dir(&load_settings()));
                 return;
             }
+            if id == "menu" {
+                windows::show_menu();
+                return;
+            }
             let shot = match id.as_str() {
                 "capture-full" => Shot::Screen,
                 "capture-window" => Shot::Window,
@@ -290,6 +303,23 @@ fn install_shortcuts() {
         }
     }
 }
+/// Hand a finished capture to whichever ending was asked for.
+fn finish(img: clipo_core::CapturedImage, then: Then) {
+    match then {
+        Then::Deliver => deliver(&img),
+        Then::ExtractText => windows::show_ocr_image(img),
+    }
+}
+
+/// Run a capture from the menu, where every cell has already hidden it.
+fn from_menu(shot: Shot, then: Then) {
+    SCREENS.with(|s| {
+        if let Some(screens) = s.borrow().as_ref() {
+            capture_then(screens, shot, then);
+        }
+    });
+}
+
 pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     install_logging();
     println!("Clipo (Linux) — press a shortcut to capture, Ctrl+C to quit.\n");
@@ -314,6 +344,21 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     ))));
     OVERLAY.with(|cell| *cell.borrow_mut() = Some(Selection::new().expect("build the overlay")));
     windows::build().expect("build the gallery windows");
+    windows::build_menu(windows::MenuActions {
+        capture_region: Box::new(|| from_menu(Shot::Region, Then::Deliver)),
+        capture_screen: Box::new(|| from_menu(Shot::Screen, Then::Deliver)),
+        capture_window: Box::new(|| from_menu(Shot::Window, Then::Deliver)),
+        extract_text: Box::new(|| from_menu(Shot::Region, Then::ExtractText)),
+        record: Box::new(|| {
+            let recording = toggle_recording();
+            TRAY.with(|t| {
+                if let Some(tray) = t.borrow().as_ref() {
+                    tray.set_recording(recording);
+                }
+            });
+        }),
+    })
+    .expect("build the menu");
 
     install_shortcuts();
 
@@ -331,6 +376,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let _tray = match tray::build(None, |action| {
         let _ = slint::invoke_from_event_loop(move || match action {
+            tray::Action::Menu => windows::show_menu(),
             tray::Action::History => windows::show_history(capture_dir(&load_settings())),
             tray::Action::Quit => {
                 let _ = slint::quit_event_loop();

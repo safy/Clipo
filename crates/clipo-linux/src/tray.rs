@@ -28,6 +28,8 @@
 /// What the user picked from the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
+    /// The all-in-one menu, which is every action in one window.
+    Menu,
     CaptureRegion,
     CaptureScreen,
     CaptureWindow,
@@ -86,6 +88,8 @@ impl ksni::Tray for ClipoTray {
         };
 
         vec![
+            item("Open menu", Action::Menu),
+            MenuItem::Separator,
             item("Capture region", Action::CaptureRegion),
             item("Capture screen", Action::CaptureScreen),
             item("Capture window", Action::CaptureWindow),
@@ -168,6 +172,7 @@ mod tests {
         // The menu closures capture an action each; two variants comparing
         // equal would make one item do another's job.
         let all = [
+            Action::Menu,
             Action::CaptureRegion,
             Action::CaptureScreen,
             Action::CaptureWindow,

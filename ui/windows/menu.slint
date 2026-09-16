@@ -50,6 +50,12 @@ export component MenuWindow inherits Window {
     callback capture-record-region();
     callback open-history();
     callback open-settings();
+    // What this build can actually do. Both true on Windows; the Linux shell
+    // turns off what its desktop does not give it — recording a chosen region,
+    // where the portal hands out a whole source, and the Settings window, whose
+    // actions are still Win32. The cells stay, dimmed: see ModeButton.
+    in property <bool> can-record-region: true;
+    in property <bool> can-open-settings: true;
     // Every cell gets the width of the widest of them, so the grid reads as one
     // set rather than eight differently-sized things. Recomputed when the
     // language changes, which is the whole reason it is not a constant.
@@ -110,9 +116,9 @@ export component MenuWindow inherits Window {
                         }
                         Row {
                             recs := ModeButton { label: @tr("Record screen"); icon: Icons.video; cell: root.cell; clicked => { root.capture-record(); } }
-                            reca := ModeButton { label: @tr("Record area"); icon: Icons.focus; cell: root.cell; clicked => { root.capture-record-region(); } }
+                            reca := ModeButton { label: @tr("Record area"); icon: Icons.focus; cell: root.cell; enabled: root.can-record-region; clicked => { root.capture-record-region(); } }
                             hist := ModeButton { label: @tr("History"); icon: Icons.photo; cell: root.cell; clicked => { root.open-history(); } }
-                            sets := ModeButton { label: @tr("Settings"); icon: Icons.settings; cell: root.cell; clicked => { root.open-settings(); } }
+                            sets := ModeButton { label: @tr("Settings"); icon: Icons.settings; cell: root.cell; enabled: root.can-open-settings; clicked => { root.open-settings(); } }
                         }
                     }
                 }

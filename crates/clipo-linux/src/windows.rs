@@ -22,7 +22,7 @@ use clipo_editor::EditorState;
 use clipo_settings::{
     cached_upload_url, load_settings, remember_upload_url, upload_key, upload_location,
 };
-use clipo_ui::{EditorWindow, HistoryWindow, OcrWindow, ViewerWindow};
+use clipo_ui::{EditorWindow, HistoryWindow, MenuWindow, OcrWindow, ViewerWindow};
 use slint::ComponentHandle as _;
 
 use crate::gallery;
@@ -39,6 +39,7 @@ thread_local! {
     static VIEWER: RefCell<Option<ViewerWindow>> = const { RefCell::new(None) };
     static EDITOR: RefCell<Option<EditorWindow>> = const { RefCell::new(None) };
     static OCR: RefCell<Option<OcrWindow>> = const { RefCell::new(None) };
+    static MENU: RefCell<Option<MenuWindow>> = const { RefCell::new(None) };
     static BROWSE: RefCell<Browse> = RefCell::new(Browse::default());
     /// The editor's document: the image, its annotations, the undo stack. It
     /// outlives any one open, which is what makes reopening the same capture
@@ -64,6 +65,69 @@ pub fn build() -> Result<(), slint::PlatformError> {
     EDITOR.with(|c| *c.borrow_mut() = Some(editor));
     OCR.with(|c| *c.borrow_mut() = Some(ocr));
     Ok(())
+}
+
+/// What the menu's capture cells do. The flows belong to the daemon — this
+/// module owns windows, not capture — so they arrive as closures.
+pub struct MenuActions {
+    pub capture_region: Box<dyn Fn()>,
+    pub capture_screen: Box<dyn Fn()>,
+    pub capture_window: Box<dyn Fn()>,
+    pub extract_text: Box<dyn Fn()>,
+    pub record: Box<dyn Fn()>,
+}
+
+/// Build the all-in-one menu. Call once, on the UI thread, like `build`.
+///
+/// Two cells are dimmed rather than dropped: recording a chosen region, which
+/// the portal cannot give (it hands out a whole source), and Settings, whose
+/// actions are still Win32. The grid stays the same eight things Clipo does on
+/// either system — a hole where a cell used to be reads as a bug.
+pub fn build_menu(actions: MenuActions) -> Result<(), slint::PlatformError> {
+    let menu = MenuWindow::new()?;
+    menu.set_can_record_region(false);
+    menu.set_can_open_settings(false);
+
+    // Every cell hides the menu first: it is a launcher, and leaving it over
+    // the screen it is about to capture would put it in the shot.
+    let hide_then = |f: Box<dyn Fn()>| {
+        move || {
+            hide_menu();
+            f();
+        }
+    };
+    menu.on_capture_region(hide_then(actions.capture_region));
+    menu.on_capture_fullscreen(hide_then(actions.capture_screen));
+    menu.on_capture_window(hide_then(actions.capture_window));
+    menu.on_capture_ocr(hide_then(actions.extract_text));
+    menu.on_capture_record(hide_then(actions.record));
+    menu.on_open_history(|| {
+        hide_menu();
+        show_history(crate::capture_dir(&load_settings()));
+    });
+    menu.on_dismiss(hide_menu);
+
+    MENU.with(|c| *c.borrow_mut() = Some(menu));
+    Ok(())
+}
+
+/// Show the menu. The compositor decides where it lands: on Wayland a client
+/// cannot place its own windows, which is the one thing about it that differs
+/// from the Windows build.
+pub fn show_menu() {
+    MENU.with(|cell| {
+        if let Some(Err(e)) = cell.borrow().as_ref().map(MenuWindow::show) {
+            tracing::error!(error = %e, "show the menu");
+        }
+    });
+}
+
+fn hide_menu() {
+    MENU.with(|cell| {
+        if let Some(menu) = cell.borrow().as_ref() {
+            let _ = menu.hide();
+        }
+    });
 }
 
 /// Show the gallery, loading the capture folder in the background.
@@ -235,11 +299,23 @@ pub fn show_editor(path: &std::path::Path) {
 /// window, including the one about to display the answer.
 pub fn show_ocr(path: &std::path::Path) {
     let path = path.to_path_buf();
+    extract_and_show(move || clipo_ocr::extract_from_file(&path));
+}
+
+/// The same, for pixels that were never saved: the menu extracts text from a
+/// selection directly, and writing it to disk first would leave a file behind
+/// that nobody asked for.
+pub fn show_ocr_image(img: clipo_core::CapturedImage) {
+    extract_and_show(move || clipo_ocr::extract(&img));
+}
+
+/// Run an extraction off the UI thread and present whatever it returns.
+fn extract_and_show(extract: impl FnOnce() -> Result<clipo_ocr::Text, clipo_ocr::OcrError> + Send + 'static) {
     if !clipo_ocr::models_ready() {
         tracing::info!("first text extraction: downloading recognition models (~12 MB)");
     }
     std::thread::spawn(move || {
-        let result = clipo_ocr::extract_from_file(&path);
+        let result = extract();
         let _ = slint::invoke_from_event_loop(move || {
             OCR.with(|cell| {
                 let borrowed = cell.borrow();

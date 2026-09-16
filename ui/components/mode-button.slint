@@ -31,19 +31,30 @@ export component ModeButton inherits Rectangle {
     min-width: root.cell;
     preferred-width: root.cell;
 
+    // Whether this cell does anything. False where the platform cannot deliver
+    // what the label promises — recording a region on Wayland, say, where the
+    // portal hands out a whole source. The cell stays in the grid: the set of
+    // things Clipo does is the same on both systems, and a gap where one used
+    // to be reads as a bug rather than as "not here".
+    in property <bool> enabled: true;
+
     // Gap between the icon and its label, and the one number the two vertical
     // offsets below are written from.
     private property <length> gap: 8px;
 
+    private property <bool> lit: root.enabled && touch.has-hover;
+
     height: 78px;
     border-radius: Theme.radius-md;
+    opacity: root.enabled ? 1.0 : 0.45;
     // No resting border — the fill alone separates the card from the canvas
     // behind it (cleaner on dark). The accent edge appears only on hover.
-    background: touch.has-hover ? Theme.surface-2 : Theme.surface-1;
-    border-width: touch.has-hover ? 1px : 0px;
+    background: root.lit ? Theme.surface-2 : Theme.surface-1;
+    border-width: root.lit ? 1px : 0px;
     border-color: Theme.accent;
     accessible-role: button;
     accessible-label: root.label;
+    accessible-enabled: root.enabled;
     accessible-action-default => { root.clicked(); }
     // Positioned, not laid out: `natural` reads `txt.width`, and a layout that
     // also sized the text from the parent would close the loop. Centred from
@@ -52,7 +63,7 @@ export component ModeButton inherits Rectangle {
     ico := Icon {
         source: root.icon;
         size: 24px;
-        color: touch.has-hover ? Theme.accent-hover : Theme.fg-muted;
+        color: root.lit ? Theme.accent-hover : Theme.fg-muted;
         x: (parent.width - self.width) / 2;
         y: (parent.height - (self.height + root.gap + txt.height)) / 2;
     }
@@ -63,5 +74,10 @@ export component ModeButton inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: ico.y + ico.height + root.gap;
     }
-    touch := Clickable { clicked => { root.clicked(); } }
+    touch := Clickable {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.not-allowed;
+        clicked => {
+            if (root.enabled) { root.clicked(); }
+        }
+    }
 }
