@@ -20,9 +20,11 @@
 //! runtime's pool and hops back via `invoke_from_event_loop`. Nothing else may
 //! touch the UI.
 
-mod gallery;
-mod tray;
-mod windows;
+// From the library rather than declared again here: these are the lib's own
+// modules, and a bin that re-declares them compiles each file a second time.
+// Imported by name, so every `tray::…` and `windows::…` call below reads as it
+// did when they were `mod` items.
+use clipo_linux::{tray, windows};
 
 use std::cell::RefCell;
 use std::rc::Rc;
