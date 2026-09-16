@@ -10,12 +10,23 @@
 /// it takes Print Screen for the same reason: the bare key should land on the
 /// thing that offers all of them. Region and fullscreen keep the same key one
 /// modifier away, so the three screenshot actions stay one family.
-pub const HK_IDS: [&str; 6] = ["menu", "region", "fullscreen", "window", "record", "ocr"];
+pub const HK_IDS: [&str; 6] = ["region", "menu", "fullscreen", "window", "record", "ocr"];
+
+/// The combo each action opens with, in the same order.
+///
+/// Print goes to the region capture: it is the one people reach for, and the
+/// key they already press for a screenshot. The menu is a modifier away — it is
+/// the way in to everything *else*, which is the less frequent errand.
+///
+/// Alt+Print is Windows' own "capture the active window", so the window capture
+/// takes it rather than inventing a letter. Shift+Print is the whole screen, one
+/// step from the bare key it is closest to. The last two are letters because
+/// there is no fourth Print combination worth having: R for record, T for text.
 pub const HK_DEFAULTS: [&str; 6] = [
     "PrintScreen",
     "Ctrl+PrintScreen",
     "Shift+PrintScreen",
-    "Ctrl+Shift+W",
+    "Alt+PrintScreen",
     "Ctrl+Shift+R",
     "Ctrl+Shift+T",
 ];

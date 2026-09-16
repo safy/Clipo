@@ -1,45 +1,17 @@
 import { Theme, Icons } from "../theme.slint";
-import { ModeButton } from "../components.slint";
+import { MenuCard, WindowShell } from "../components.slint";
 
-// The card's chrome: rounded, bordered, shadowed, sized to what is put inside
-// it — so a language with longer words widens the card instead of clipping.
-//
-// Not WindowShell: that fills its window edge to edge by design, which is right
-// for a panel and wrong for something meant to float at its content's width
-// with dismissable space around it.
-component Card inherits Rectangle {
-    background: Theme.surface-0;
-    border-radius: Theme.radius-xl;
-    border-width: 1px;
-    border-color: Theme.border-subtle;
-    drop-shadow-blur: 16px;
-    drop-shadow-offset-y: 4px;
-    drop-shadow-color: #00000040;
-    @children
-}
-
-// The all-in-one menu: one card in the middle of the screen, eight equal cells
-// in two rows — three ways to take a picture and one to read it, then two ways
-// to record and the app's own two windows.
-//
-// Centred because the menu is modal: it opens on a shortcut and closes on Esc
-// or a click past it, so it belongs where the eye already is rather than at a
-// screen edge the pointer has to travel to. The one thing the centre costs is
-// covering what you are about to capture, which is what keeps the card to two
-// rows and two lines of type.
 export component MenuWindow inherits Window {
     no-frame: true;
     title: "Clipo";
-    // Transparent window + rounded card → real rounded corners, and the slack
-    // around the card (translations make it wider) stays invisible.
+    // Transparent window + rounded card → real rounded corners.
     background: transparent;
     default-font-size: Theme.text-body;
     // Must match MENU_W / MENU_H in main.rs, which is what sizes the OS window.
     // When they disagree the scene is laid out at one size inside a window of
-    // another, and the card centres itself in the smaller of the two — visibly
-    // off-centre, with nothing failing to say so.
-    width: 1000px;
-    height: 420px;
+    // another, with nothing failing to say so.
+    width: 730px;
+    height: 350px;
     callback dismiss();
     callback capture-fullscreen();
     callback capture-region();
@@ -51,16 +23,9 @@ export component MenuWindow inherits Window {
     callback open-history();
     callback open-settings();
     // What this build can actually do. Both true on Windows; the Linux shell
-    // turns off what its desktop does not give it — recording a chosen region,
-    // where the portal hands out a whole source, and the Settings window, whose
-    // actions are still Win32. The cells stay, dimmed: see ModeButton.
+    // turns off what its desktop does not give it. The cards stay, dimmed.
     in property <bool> can-record-region: true;
     in property <bool> can-open-settings: true;
-    // Every cell gets the width of the widest of them, so the grid reads as one
-    // set rather than eight differently-sized things. Recomputed when the
-    // language changes, which is the whole reason it is not a constant.
-    property <length> cell: max(max(max(area.natural, full.natural), max(wind.natural, text.natural)),
-        max(max(recs.natural, reca.natural), max(hist.natural, sets.natural)));
     forward-focus: fs;
 
     fs := FocusScope {
@@ -70,57 +35,41 @@ export component MenuWindow inherits Window {
         }
     }
 
-    // The window is larger than the card so a longer language has room to grow
-    // into, and the difference is transparent. Rather than leave that a margin
-    // that swallows clicks and does nothing, it dismisses — which is what a
-    // modal is expected to do when you click past it. Declared first so the
-    // card and its own touch areas sit above it.
-    TouchArea { clicked => { root.dismiss(); } }
-
-    VerticalLayout {
-        alignment: center;
-        HorizontalLayout {
-            alignment: center;
-            Card {
-                VerticalLayout {
-                    padding: 14px;
-                    spacing: 10px;
-                    // Above the grid, not below it: both lines are read once,
-                    // before the eye drops into the cells, and a line under them
-                    // is read after the choice it was meant to inform. The
-                    // second is the only exit the card shows — clicking past it
-                    // does the same, but nothing on screen says so.
-                    VerticalLayout {
-                        spacing: 4px;
-                        Text {
-                            text: @tr("What to capture?");
-                            color: Theme.fg;
-                            font-size: Theme.text-heading;
-                            font-weight: 600;
-                            horizontal-alignment: center;
-                        }
-                        Text {
-                            text: @tr("Press Esc to dismiss");
-                            color: Theme.fg-subtle;
-                            font-size: Theme.text-small;
-                            horizontal-alignment: center;
-                        }
-                    }
-                    GridLayout {
-                        spacing: 10px;
-                        Row {
-                            area := ModeButton { label: @tr("Capture area"); icon: Icons.crop; cell: root.cell; clicked => { root.capture-region(); } }
-                            full := ModeButton { label: @tr("Full screen"); icon: Icons.monitor; cell: root.cell; clicked => { root.capture-fullscreen(); } }
-                            wind := ModeButton { label: @tr("Window"); icon: Icons.app-window; cell: root.cell; clicked => { root.capture-window(); } }
-                            text := ModeButton { label: @tr("Extract text"); icon: Icons.scan-text; cell: root.cell; clicked => { root.capture-ocr(); } }
-                        }
-                        Row {
-                            recs := ModeButton { label: @tr("Record screen"); icon: Icons.video; cell: root.cell; clicked => { root.capture-record(); } }
-                            reca := ModeButton { label: @tr("Record area"); icon: Icons.focus; cell: root.cell; enabled: root.can-record-region; clicked => { root.capture-record-region(); } }
-                            hist := ModeButton { label: @tr("History"); icon: Icons.photo; cell: root.cell; clicked => { root.open-history(); } }
-                            sets := ModeButton { label: @tr("Settings"); icon: Icons.settings; cell: root.cell; enabled: root.can-open-settings; clicked => { root.open-settings(); } }
-                        }
-                    }
+    // Shared window chrome (rounded + 1px border + shadow + margin).
+    WindowShell {
+        VerticalLayout {
+            padding: 22px;
+            padding-bottom: 26px;
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: @tr("What to capture?");
+                    color: Theme.fg;
+                    font-size: Theme.text-heading;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: @tr("Press Esc to dismiss");
+                    color: Theme.fg-subtle;
+                    font-size: Theme.text-small;
+                    horizontal-alignment: center;
+                }
+            }
+            GridLayout {
+                spacing: 12px;
+                Row {
+                    MenuCard { label: @tr("Capture area"); icon: Icons.crop; clicked => { root.capture-region(); } }
+                    MenuCard { label: @tr("Full screen"); icon: Icons.monitor; clicked => { root.capture-fullscreen(); } }
+                    MenuCard { label: @tr("Window"); icon: Icons.app-window; clicked => { root.capture-window(); } }
+                    MenuCard { label: @tr("Extract text"); icon: Icons.scan-text; clicked => { root.capture-ocr(); } }
+                }
+                Row {
+                    MenuCard { label: @tr("Record screen"); icon: Icons.video; clicked => { root.capture-record(); } }
+                    MenuCard { label: @tr("Record area"); icon: Icons.focus; enabled: root.can-record-region; clicked => { root.capture-record-region(); } }
+                    MenuCard { label: @tr("History"); icon: Icons.photo; clicked => { root.open-history(); } }
+                    MenuCard { label: @tr("Settings"); icon: Icons.settings; enabled: root.can-open-settings; clicked => { root.open-settings(); } }
                 }
             }
         }

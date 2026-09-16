@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Icon } from "icon.slint";
 
 // Segmented control (a row of mutually-exclusive chips). iOS/Linear-style: a
 // muted track with a raised "pill" on the selected segment (white in light,
@@ -7,6 +8,10 @@ import { Theme } from "../theme.slint";
 // and the settings appearance picker.
 export component Segmented inherits Rectangle {
     in property <[string]> options;
+    // One icon per option, or none at all. A segment with an icon puts it left
+    // of its label; the controls that are pure text pass nothing and are
+    // untouched.
+    in property <[image]> icons;
     in-out property <int> selected;
     in property <bool> fill;          // stretch to the parent width, segments shared equally
     callback changed(int);
@@ -36,6 +41,19 @@ export component Segmented inherits Rectangle {
             HorizontalLayout {
                 padding-left: 12px;
                 padding-right: 12px;
+                spacing: 6px;
+                alignment: center;
+                if root.icons.length > i: VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: root.icons[i];
+                        size: 14px;
+                        // Tracks the label rather than the accent: the pill is
+                        // what marks the selection, and a second signal for the
+                        // same thing reads as two states.
+                        color: root.selected == i ? Theme.fg : Theme.fg-muted;
+                    }
+                }
                 VerticalLayout {
                     alignment: center;
                     Text {

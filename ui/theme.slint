@@ -14,6 +14,12 @@ export global Theme {
     out property <color> surface-input: dark ? #161616 : #ffffff;
     out property <color> surface-media: dark ? #282828 : #e7e7ea;
     out property <color> border-subtle: dark ? #262626 : #e4e4e7;
+    // A hairline *inside* a surface, which is a different problem from a border
+    // around one: the border sits on the canvas and this sits on a card, one
+    // step lighter, where border-subtle came to within 6/255 of the fill and
+    // read as no line at all. Light mode keeps the same value for both — on
+    // white, e4e4e7 is legible either way.
+    out property <color> divider: dark ? #363636 : #e4e4e7;
     out property <color> border-strong: dark ? #3d3d3d : #cfcfd4;
     out property <color> fg: dark ? #f5f5f5 : #1a1a1a;
     out property <color> fg-muted: dark ? #a5a5a5 : #595959;
@@ -77,6 +83,9 @@ export global Icons {
     out property <image> timer: @image-url("icons/timer.svg");
     out property <image> scan-text: @image-url("icons/scan-text.svg");
     out property <image> settings: @image-url("icons/settings.svg");
+    out property <image> sun: @image-url("icons/sun.svg");
+    out property <image> moon: @image-url("icons/moon.svg");
+    out property <image> contrast: @image-url("icons/contrast.svg");
     out property <image> photo: @image-url("icons/image.svg");
     out property <image> pencil: @image-url("icons/pencil.svg");
     out property <image> folder-open: @image-url("icons/folder-open.svg");
@@ -117,9 +126,6 @@ export global Icons {
     out property <image> pen: @image-url("icons/pen.svg");
     out property <image> keyboard: @image-url("icons/keyboard.svg");
     out property <image> info: @image-url("icons/info.svg");
-    out property <image> sun: @image-url("icons/sun.svg");
-    out property <image> moon: @image-url("icons/moon.svg");
-    out property <image> contrast: @image-url("icons/contrast.svg");
     out property <image> focus: @image-url("icons/focus.svg");
     out property <image> link: @image-url("icons/link.svg");
     out property <image> loader: @image-url("icons/loader.svg");

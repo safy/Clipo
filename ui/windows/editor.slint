@@ -925,7 +925,7 @@ export component EditorWindow inherits Window {
                         // Controls — only meaningful when a backdrop is active.
                         if root.bg-on: VerticalLayout {
                             spacing: 12px;
-                            Rectangle { height: 1px; background: Theme.border-subtle; }
+                            Rectangle { height: 1px; background: Theme.divider; }
                             VerticalLayout {
                                 spacing: 6px;
                                 Text { text: @tr("Aspect"); color: Theme.fg-muted; font-size: Theme.text-small; }
@@ -941,7 +941,7 @@ export component EditorWindow inherits Window {
                                 Text { text: @tr("Radius"); color: Theme.fg-muted; font-size: Theme.text-small; }
                                 Segmented { fill: true; width: parent.width; options: ["0", "8", "16", "24", "32"]; selected <=> root.bg-rad-idx; changed(i) => { root.set-bg-radius(i == 0 ? 0 : i == 1 ? 8 : i == 2 ? 16 : i == 3 ? 24 : 32); } }
                             }
-                            Rectangle { height: 1px; background: Theme.border-subtle; }
+                            Rectangle { height: 1px; background: Theme.divider; }
                             HorizontalLayout {
                                 spacing: 8px;
                                 VerticalLayout { alignment: center; Text { text: @tr("Shadow"); color: Theme.fg; font-size: Theme.text-body; } }

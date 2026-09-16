@@ -460,22 +460,14 @@ macro_rules! wire_drag {
     }};
 }
 
-/// The all-in-one menu (logical px). Larger than the card needs: it sizes
-/// itself to its labels and sits centred, so the slack is transparent window
-/// around it — room for a language with longer words, and the margin a click
-/// past the card dismisses on.
+/// The all-in-one menu (logical px). The card fills the window, so these are
+/// its size on screen — the 730x350 the menu has had since 0.1.0.
 ///
-/// 1000x420 is set by the worst case, which is German: every cell takes the
-/// width of the widest label, and "Bildschirm aufzeichnen" (177px at the body
-/// size) makes that the widest, so its four-column card comes to ~766x253.
-/// English lands near 570 wide and Chinese under 440, both just leaving more of
-/// the window transparent. If a translation ever grows past the headroom the
-/// card clips — re-measure rather than assuming, the way this number was got.
-/// Keep in step with the `width` / `height` on MenuWindow in menu.slint:
-/// that sizes the scene, this sizes the OS window, and a mismatch lays the card
-/// out centred in the smaller of the two without anything failing.
-const MENU_W: f32 = 1000.0;
-const MENU_H: f32 = 420.0;
+/// Keep in step with the `width` / `height` on MenuWindow in menu.slint: that
+/// sizes the scene, this sizes the OS window, and a mismatch lays the card out
+/// at one size inside a window of another.
+const MENU_W: f32 = 730.0;
+const MENU_H: f32 = 350.0;
 
 /// Widest the Settings window opens (logical px); `show_fitted` derives its
 /// height from this at 16:10 and shrinks both to fit a smaller work area.
@@ -2616,11 +2608,17 @@ mod tests {
             assert_eq!(hk_default(action), HK_DEFAULTS[i], "{action}");
         }
         assert_eq!(hk_default("nonexistent"), "");
-        // The all-in-one menu leads and holds the bare key; the Shortcuts rows
-        // in settings.slint are ordered off this, so a swap here needs one
+        // The region capture leads and holds the bare Print key — it is the one
+        // people reach for — with the menu a modifier away. The Shortcuts rows in
+        // settings.slint are ordered off this array, so a swap here needs one
         // there too.
-        assert_eq!(HK_IDS[0], "menu");
-        assert_eq!(hk_default("menu"), "PrintScreen");
+        assert_eq!(HK_IDS[0], "region");
+        assert_eq!(hk_default("region"), "PrintScreen");
+        assert_eq!(HK_IDS[1], "menu");
+        assert_eq!(hk_default("menu"), "Ctrl+PrintScreen");
+        // Windows binds Alt+Print to the active window itself; matching it beats
+        // inventing a letter for the same idea.
+        assert_eq!(hk_default("window"), "Alt+PrintScreen");
     }
 
     #[test]

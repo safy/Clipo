@@ -104,45 +104,6 @@ component Card inherits Rectangle {
     }
 }
 
-// One appearance-mode card (Light / Dark / System): icon over label. The
-// active mode gets an accent ring + tint, like a Win11/VS Code theme picker.
-component ThemeOption inherits Rectangle {
-    in property <image> icon;
-    in property <string> label;
-    in property <int> index;
-    in property <int> selected;
-    callback clicked(int);
-    property <bool> active: root.index == root.selected;
-    // Equal preferred-width + stretch → all three cards stay the same width,
-    // regardless of how long each (translated) label is.
-    preferred-width: 100px;
-    horizontal-stretch: 1;
-    height: 74px;
-    border-radius: Theme.radius-md;
-    border-width: root.active ? 2px : 1px;
-    border-color: root.active ? Theme.accent : (ta.has-hover ? Theme.accent : Theme.border-subtle);
-    background: root.active ? Theme.accent-bg : (ta.has-hover ? Theme.surface-3 : Theme.surface-2);
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-action-default => { root.clicked(root.index); }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(root.index); } }
-    VerticalLayout {
-        alignment: center;
-        spacing: 6px;
-        HorizontalLayout {
-            alignment: center;
-            Icon { source: root.icon; size: 22px; color: root.active ? Theme.accent : Theme.fg-muted; }
-        }
-        Text {
-            text: root.label;
-            color: root.active ? Theme.accent : Theme.fg;
-            font-size: Theme.text-small;
-            font-weight: root.active ? 600 : 400;
-            horizontal-alignment: center;
-        }
-    }
-}
-
 // One shortcut row: action label + a clickable combo chip. Clicking arms the
 // row; the window's FocusScope then captures the next key combo.
 component ShortcutRow inherits Rectangle {
@@ -460,25 +421,23 @@ export component SettingsWindow inherits Window {
                 horizontal-stretch: 1;
                 if root.tab == 0: SettingsPane {
                     title: @tr("General");
-                Rectangle {
-                    VerticalLayout {
-                        padding-left: 2px;
-                        padding-right: 2px;
-                        spacing: 10px;
-                        Text { text: @tr("Theme"); color: Theme.fg; font-size: Theme.text-body; }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            ThemeOption {
-                                icon: Icons.sun; label: @tr("Light"); index: 1; selected: root.theme-mode;
-                                clicked(i) => { root.theme-mode = i; Theme.dark = false; root.theme-changed(i); }
-                            }
-                            ThemeOption {
-                                icon: Icons.moon; label: @tr("Dark"); index: 2; selected: root.theme-mode;
-                                clicked(i) => { root.theme-mode = i; Theme.dark = true; root.theme-changed(i); }
-                            }
-                            ThemeOption {
-                                icon: Icons.contrast; label: @tr("System"); index: 0; selected: root.theme-mode;
-                                clicked(i) => { root.theme-mode = i; Theme.dark = root.system-dark; root.theme-changed(i); }
+                Card {
+                    Row {
+                        title: @tr("Theme");
+                        subtitle: @tr("Interface appearance. System follows the desktop.");
+                        Segmented {
+                            options: [@tr("Light"), @tr("Dark"), @tr("System")];
+                            icons: [Icons.sun, Icons.moon, Icons.contrast];
+                            // The stored value is 0 system · 1 light · 2 dark, and the
+                            // control reads left to right — so the two orders differ and
+                            // are converted here rather than by reordering the options,
+                            // which would put "System" first in the UI to save an
+                            // expression.
+                            selected: root.theme-mode == 1 ? 0 : (root.theme-mode == 2 ? 1 : 2);
+                            changed(i) => {
+                                root.theme-mode = i == 0 ? 1 : (i == 1 ? 2 : 0);
+                                Theme.dark = i == 0 ? false : (i == 1 ? true : root.system-dark);
+                                root.theme-changed(root.theme-mode);
                             }
                         }
                     }
@@ -509,11 +468,11 @@ export component SettingsWindow inherits Window {
                         }
                     }
                 }
-                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Rectangle { height: 1px; background: Theme.divider; }
                 SettingRow { title: @tr("Launch Clipo at system startup"); subtitle: @tr("Clipo lives in the system tray. With this on, it starts automatically at login."); on <=> root.autostart; toggled(v) => { root.toggle-autostart(v); } }
-                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Rectangle { height: 1px; background: Theme.divider; }
                 if root.can-associate: SettingRow { title: @tr("Open images with Clipo"); subtitle: @tr("Add Clipo to the \"Open with\" menu for images"); on <=> root.open-with-images; toggled(v) => { root.toggle-open-with(v); } }
-                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Rectangle { height: 1px; background: Theme.divider; }
                 Row {
                     title: @tr("Tray icon left-click");
                     subtitle: @tr("What a left-click on the tray icon does. Right-click always opens the menu.");
@@ -537,9 +496,9 @@ export component SettingsWindow inherits Window {
                             changed(i) => { root.set-timer(i); }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     SettingRow { title: @tr("Show magnifier when selecting a region"); subtitle: @tr("A 4× zoom under the cursor with the live width × height, for pixel-precise selections."); on <=> root.magnifier; toggled(v) => { root.toggle-magnifier(v); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     Row {
                         title: @tr("Auto-dismiss the capture panel");
                         subtitle: @tr("How long the post-capture panel stays before hiding.");
@@ -549,7 +508,7 @@ export component SettingsWindow inherits Window {
                             changed(i) => { root.set-dismiss(i); }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     SettingRow { title: @tr("Copy to clipboard"); subtitle: @tr("Copy every capture automatically"); on <=> root.copy-clipboard; toggled(v) => { root.toggle-copy-clipboard(v); } }
                 }
             }
@@ -579,7 +538,7 @@ export component SettingsWindow inherits Window {
                         }
                     }
                 }
-                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Rectangle { height: 1px; background: Theme.divider; }
                 Row {
                     title: @tr("Screenshot format");
                     subtitle: @tr("PNG is lossless (larger); JPEG is smaller but lossy. Recordings are always MP4.");
@@ -636,9 +595,9 @@ export component SettingsWindow inherits Window {
                 title: @tr("Recording");
                 Card {
                     SettingRow { title: @tr("Capture system audio"); subtitle: @tr("Records system sound; off makes a silent MP4."); on <=> root.rec-audio; toggled(v) => { root.toggle-rec-audio(v); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     SettingRow { title: @tr("Capture microphone"); subtitle: @tr("Also records your microphone, mixed with system audio into one track."); on <=> root.rec-mic; toggled(v) => { root.toggle-rec-mic(v); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     Rectangle {
                         min-height: 56px;
                         HorizontalLayout {
@@ -660,12 +619,12 @@ export component SettingsWindow inherits Window {
                             }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     SettingRow { title: @tr("Countdown before recording"); subtitle: @tr("A short countdown so you can switch windows first."); on <=> root.rec-countdown; toggled(v) => { root.toggle-rec-countdown(v); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     SettingRow { title: @tr("Record the cursor"); subtitle: @tr("Include the mouse pointer in the recording."); on <=> root.rec-cursor; toggled(v) => { root.toggle-record-cursor(v); } }
                     if root.can-highlight-clicks: SettingRow { title: @tr("Show mouse clicks"); subtitle: @tr("Marks each click with a brief ring while recording — handy for demos."); on <=> root.highlight-cursor; toggled(v) => { root.toggle-highlight-cursor(v); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     SettingRow { title: @tr("Software encoder (compatibility)"); subtitle: @tr("Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."); on <=> root.rec-software; toggled(v) => { root.toggle-rec-software(v); } }
                 }
             }
@@ -695,28 +654,28 @@ export component SettingsWindow inherits Window {
                 // hotkeys.rs; the Rust side matches on the id rather than the
                 // position, so this list is the one place the order lives.
                 Card {
-                    ShortcutRow { label: @tr("All-in-one menu"); combo: root.sc-menu; status: root.sc-status[0]; recording: root.recording == 0; clicked => { root.recording = 0; } fix => { root.release-print-screen(); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
-                    ShortcutRow { label: @tr("Capture area"); combo: root.sc-region; status: root.sc-status[1]; recording: root.recording == 1; clicked => { root.recording = 1; } fix => { root.release-print-screen(); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    ShortcutRow { label: @tr("Capture area"); combo: root.sc-region; status: root.sc-status[0]; recording: root.recording == 0; clicked => { root.recording = 0; } fix => { root.release-print-screen(); } }
+                    Rectangle { height: 1px; background: Theme.divider; }
+                    ShortcutRow { label: @tr("All-in-one menu"); combo: root.sc-menu; status: root.sc-status[1]; recording: root.recording == 1; clicked => { root.recording = 1; } fix => { root.release-print-screen(); } }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Capture fullscreen"); combo: root.sc-fullscreen; status: root.sc-status[2]; recording: root.recording == 2; clicked => { root.recording = 2; } fix => { root.release-print-screen(); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Capture window"); combo: root.sc-window; status: root.sc-status[3]; recording: root.recording == 3; clicked => { root.recording = 3; } fix => { root.release-print-screen(); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Record screen"); combo: root.sc-record; status: root.sc-status[4]; recording: root.recording == 4; clicked => { root.recording = 4; } fix => { root.release-print-screen(); } }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Extract text (OCR)"); combo: root.sc-ocr; status: root.sc-status[5]; recording: root.recording == 5; clicked => { root.recording = 5; } fix => { root.release-print-screen(); } }
                 }
                 Text { text: @tr("While recording"); color: Theme.fg-subtle; font-size: Theme.text-small; }
                 Card {
                     ShortcutRow { label: @tr("Stop recording"); combo: "F8"; readonly: true; }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Pause / resume"); combo: "F9"; readonly: true; }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Restart recording"); combo: "F10"; readonly: true; }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Mute system audio"); combo: "F7"; readonly: true; }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     ShortcutRow { label: @tr("Mute microphone"); combo: "F6"; readonly: true; }
                 }
             }
@@ -774,7 +733,7 @@ export component SettingsWindow inherits Window {
                                 }
                             }
                         }
-                        Rectangle { height: 1px; background: Theme.border-subtle; }
+                        Rectangle { height: 1px; background: Theme.divider; }
                     }
                     Row {
                         title: @tr("Diagnostic");
@@ -792,7 +751,7 @@ export component SettingsWindow inherits Window {
                             Timer { interval: 1.5s; running: parent.copied; triggered => { parent.copied = false; } }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
+                    Rectangle { height: 1px; background: Theme.divider; }
                     Row {
                         title: @tr("Reset settings");
                         subtitle: @tr("Returns every preference (including custom shortcuts) to the factory state. Doesn't affect saved captures.");
@@ -843,7 +802,7 @@ export component SettingsWindow inherits Window {
                         VerticalLayout { alignment: center; CloseButton { clicked => { root.upload-editing = false; } } }
                     }
                 }
-                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Rectangle { height: 1px; background: Theme.divider; }
                 // Scrollable body — header above and footer below stay pinned.
                 ScrollArea {
                     vertical-stretch: 1;
@@ -869,7 +828,7 @@ export component SettingsWindow inherits Window {
                         Field { label: @tr("Public URL"); placeholder: "https://pub-….r2.dev"; text <=> root.r2-public-url; }
                     }
                 }
-                Rectangle { height: 1px; background: Theme.border-subtle; }
+                Rectangle { height: 1px; background: Theme.divider; }
                 Rectangle {
                     height: 52px;
                     HorizontalLayout {
