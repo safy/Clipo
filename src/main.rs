@@ -49,7 +49,7 @@ use recording::{begin_recording, export_gif, gif_available};
 use editor::{EditorState, make_checker, open_editor, wire_editor};
 use history::{rebuild_history, forget_capture, populate_history};
 use hotkeys::{HkState, HK_IDS, HK_DEFAULTS, hk_default, shortcut_status, combo_display};
-use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, LANGS, release_print_screen, set_autostart, tray_action, tray_action_index, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
+use settings::{load_settings, default_settings, upload_capture_blocking, save_settings, release_print_screen, set_autostart, set_image_association, test_upload_blocking, check_update_blocking, download_and_apply_update, UpdateInfo};
 use win::{
     prepare_window, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
@@ -2241,52 +2241,13 @@ fn wire_history(
     });
 }
 
-/// Wire the Settings window — theme, all toggles/selectors, the cloud-upload
-/// modal, shortcuts (rebind/reset) and reset-all. `apply_theme` + `hk_state`
-/// are moved in (reset-all consumes both; every other user cloned earlier).
-/// Push every persisted setting into the Settings window's controls. The single
-/// source of truth for both first-time population and "restore defaults", so a
-/// reset can never leave a stale control behind (theme + shortcuts are handled
-/// by the caller because they carry side effects beyond the UI property).
-fn populate_settings_ui(sw: &SettingsWindow) {
-    let s = load_settings();
-    sw.set_autostart(s.autostart);
-    sw.set_tray_left_click(tray_action_index(&s.tray_left_click));
-    sw.set_language_idx(LANGS.iter().position(|&c| c == s.language).unwrap_or(0) as i32);
-    sw.set_highlight_cursor(s.highlight_cursor);
-    sw.set_rec_cursor(s.record_cursor_enabled());
-    sw.set_magnifier(s.magnifier_enabled());
-    sw.set_open_with_images(s.open_with_images);
-    sw.set_copy_clipboard(s.copy_enabled());
-    sw.set_rec_audio(s.audio_enabled());
-    sw.set_rec_mic(s.capture_mic);
-    sw.set_rec_fps_idx(i32::from(s.fps() == 60));
-    sw.set_timer_idx(match s.timer_secs() {
-        5 => 1,
-        10 => 2,
-        _ => 0,
-    });
-    sw.set_dismiss_idx(match s.dismiss_secs() {
-        3 => 0,
-        10 => 2,
-        _ => 1,
-    });
-    sw.set_rec_countdown(s.recording_countdown);
-    sw.set_rec_software(s.software_encoder);
-    sw.set_capture_folder(capture_dir().to_string_lossy().to_string().into());
-    sw.set_image_format(s.image_format);
-    sw.set_upload_provider(s.upload_provider);
-    sw.set_upload_configured(s.upload_ready());
-    sw.set_upload_status(0);
-    sw.set_s3_endpoint(s.s3_endpoint.into());
-    sw.set_s3_region(s.s3_region.into());
-    sw.set_r2_account_id(s.r2_account_id.into());
-    sw.set_r2_access_key(s.r2_access_key_id.into());
-    sw.set_r2_secret(s.r2_secret_access_key.into());
-    sw.set_r2_bucket(s.r2_bucket.into());
-    sw.set_r2_public_url(s.r2_public_url.into());
-}
-
+/// Wire the Settings window's Windows half — theme, autostart, the file
+/// association, the folder picker, the upload test, shortcuts (rebind/reset),
+/// the signed update and reset-all. Everything whose whole effect is a line in
+/// settings.json is installed by `clipo_ui::wire_persisted_settings` instead.
+///
+/// `apply_theme` + `hk_state` are moved in (reset-all consumes both; every
+/// other user cloned earlier).
 fn wire_settings(
     settings_w: &SettingsWindow,
     apply_theme: Rc<dyn Fn(bool)>,
@@ -2303,96 +2264,22 @@ fn wire_settings(
     });
 
     // Push every persisted value into the window's controls.
-    populate_settings_ui(settings_w);
+    clipo_ui::populate_settings(settings_w, &capture_dir());
+    // Every control whose whole effect is a line in settings.json. What is left
+    // below is what acts on Windows: autostart, the association, the hotkeys,
+    // the signed update, the folder picker and the upload test.
+    clipo_ui::wire_persisted_settings(settings_w);
     settings_w.on_toggle_autostart(|on| {
         let mut s = load_settings();
         s.autostart = on;
         save_settings(&s);
         set_autostart(on);
     });
-    settings_w.on_toggle_highlight_cursor(|on| {
-        let mut s = load_settings();
-        s.highlight_cursor = on;
-        save_settings(&s);
-    });
-    settings_w.on_toggle_record_cursor(|on| {
-        let mut s = load_settings();
-        s.record_cursor = Some(on);
-        save_settings(&s);
-    });
     settings_w.on_toggle_open_with(|on| {
         let mut s = load_settings();
         s.open_with_images = on;
         save_settings(&s);
         set_image_association(on);
-    });
-    settings_w.on_toggle_copy_clipboard(|on| {
-        let mut s = load_settings();
-        s.copy_clipboard = Some(on);
-        save_settings(&s);
-    });
-    settings_w.on_set_tray_left_click(|i| {
-        let mut s = load_settings();
-        s.tray_left_click = tray_action(i).to_string();
-        save_settings(&s);
-    });
-    settings_w.on_set_language(|i| {
-        let code = LANGS.get(i as usize).copied().unwrap_or("en");
-        let mut s = load_settings();
-        s.language = code.to_string();
-        save_settings(&s);
-        // Switch the bundled translation live; open @tr strings re-render.
-        if let Err(e) = slint::select_bundled_translation(code) {
-            tracing::warn!(lang = %code, error = %e, "select_bundled_translation");
-        }
-    });
-    settings_w.on_toggle_magnifier(|on| {
-        let mut s = load_settings();
-        s.magnifier = Some(on);
-        save_settings(&s);
-    });
-    settings_w.on_toggle_rec_audio(|on| {
-        let mut s = load_settings();
-        s.capture_audio = Some(on);
-        save_settings(&s);
-    });
-    settings_w.on_toggle_rec_mic(|on| {
-        let mut s = load_settings();
-        s.capture_mic = on;
-        save_settings(&s);
-    });
-    settings_w.on_toggle_rec_software(|on| {
-        let mut s = load_settings();
-        s.software_encoder = on;
-        save_settings(&s);
-    });
-    settings_w.on_set_rec_fps(|i| {
-        let mut s = load_settings();
-        s.recording_fps = if i == 1 { 60 } else { 30 };
-        save_settings(&s);
-    });
-    settings_w.on_set_timer(|i| {
-        let mut s = load_settings();
-        s.timer_seconds = match i {
-            1 => 5,
-            2 => 10,
-            _ => 3,
-        };
-        save_settings(&s);
-    });
-    settings_w.on_set_dismiss(|i| {
-        let mut s = load_settings();
-        s.dismiss_seconds = match i {
-            0 => 3,
-            2 => 10,
-            _ => 5,
-        };
-        save_settings(&s);
-    });
-    settings_w.on_toggle_rec_countdown(|on| {
-        let mut s = load_settings();
-        s.recording_countdown = on;
-        save_settings(&s);
     });
     settings_w.on_pick_folder({
         let w = settings_w.as_weak();
@@ -2419,66 +2306,11 @@ fn wire_settings(
             }
         }
     });
-    settings_w.on_image_format_changed(|fmt| {
-        let mut s = load_settings();
-        s.image_format = fmt;
-        save_settings(&s);
-    });
-    settings_w.on_provider_changed(|p| {
-        let mut s = load_settings();
-        s.upload_provider = p;
-        save_settings(&s);
-    });
-    settings_w.on_disconnect_upload({
-        let w = settings_w.as_weak();
-        move || {
-            let Some(sw) = w.upgrade() else { return };
-            let mut s = load_settings();
-            s.r2_account_id.clear();
-            s.r2_access_key_id.clear();
-            s.r2_secret_access_key.clear();
-            s.r2_bucket.clear();
-            s.r2_public_url.clear();
-            s.s3_endpoint.clear();
-            s.s3_region.clear();
-            save_settings(&s);
-            sw.set_r2_account_id("".into());
-            sw.set_r2_access_key("".into());
-            sw.set_r2_secret("".into());
-            sw.set_r2_bucket("".into());
-            sw.set_r2_public_url("".into());
-            sw.set_s3_endpoint("".into());
-            sw.set_s3_region("".into());
-            sw.set_upload_configured(false);
-            sw.set_upload_status(5); // disconnected
-        }
-    });
     settings_w.on_apply_upload({
         let w = settings_w.as_weak();
         move || {
             let Some(sw) = w.upgrade() else { return };
-            let mut s = load_settings();
-            s.upload_provider = sw.get_upload_provider();
-            // Trim stray whitespace (e.g. a leading space dragged in by a paste).
-            // SigV4 signs the exact key string, so a space would break the upload.
-            s.s3_endpoint = sw.get_s3_endpoint().trim().to_string();
-            s.s3_region = sw.get_s3_region().trim().to_string();
-            s.r2_account_id = sw.get_r2_account_id().trim().to_string();
-            s.r2_access_key_id = sw.get_r2_access_key().trim().to_string();
-            s.r2_secret_access_key = sw.get_r2_secret().trim().to_string();
-            s.r2_bucket = sw.get_r2_bucket().trim().to_string();
-            s.r2_public_url = sw.get_r2_public_url().trim().to_string();
-            save_settings(&s);
-            // Reflect the cleaned values back so the fields stop showing the
-            // stray whitespace.
-            sw.set_s3_endpoint(s.s3_endpoint.clone().into());
-            sw.set_s3_region(s.s3_region.clone().into());
-            sw.set_r2_account_id(s.r2_account_id.clone().into());
-            sw.set_r2_access_key(s.r2_access_key_id.clone().into());
-            sw.set_r2_secret(s.r2_secret_access_key.clone().into());
-            sw.set_r2_bucket(s.r2_bucket.clone().into());
-            sw.set_r2_public_url(s.r2_public_url.clone().into());
-            sw.set_upload_configured(s.upload_ready());
+            let s = clipo_ui::apply_upload_fields(&sw);
             if !s.upload_ready() {
                 sw.set_upload_status(6); // fields incomplete
                 return;
@@ -2701,7 +2533,7 @@ fn wire_settings(
             apply_theme(match s.theme_mode { 1 => false, 2 => true, _ => os_prefers_dark() });
             set_autostart(s.autostart);
             set_image_association(s.open_with_images);
-            populate_settings_ui(&sw);
+            clipo_ui::populate_settings(&sw, &capture_dir());
             {
                 let mut state = st.borrow_mut();
                 for (i, &combo) in HK_DEFAULTS.iter().enumerate() {

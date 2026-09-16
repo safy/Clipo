@@ -50,6 +50,10 @@ mod windows;
 
 pub use clipboard::{bgra_to_rgba, copy_image, copy_text, rgba_to_bgra, Clipboard, ClipboardError};
 pub use desktop::{notify, tray_support, NotifyError, TraySupport};
+/// The desktop's appearance preference. Linux only: on Windows the shell reads
+/// the same answer out of the registry, and owns that code.
+#[cfg(target_os = "linux")]
+pub use desktop::prefers_dark;
 pub use shortcuts::{bind as bind_shortcuts, Bound, ShortcutError, ShortcutSpec};
 #[cfg(target_os = "linux")]
 pub use recorder::{is_playable, RecordConfig, RecordError, Recorder};

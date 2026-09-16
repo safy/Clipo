@@ -24,7 +24,7 @@
 // modules, and a bin that re-declares them compiles each file a second time.
 // Imported by name, so every `tray::…` and `windows::…` call below reads as it
 // did when they were `mod` items.
-use clipo_linux::{capture_dir, tray, windows};
+use clipo_linux::{capture_dir, prefs, tray, windows};
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -344,6 +344,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     ))));
     OVERLAY.with(|cell| *cell.borrow_mut() = Some(Selection::new().expect("build the overlay")));
     windows::build().expect("build the gallery windows");
+    prefs::build().expect("build the settings window");
     windows::build_menu(windows::MenuActions {
         capture_region: Box::new(|| from_menu(Shot::Region, Then::Deliver)),
         capture_screen: Box::new(|| from_menu(Shot::Screen, Then::Deliver)),

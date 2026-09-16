@@ -14,6 +14,15 @@
 
 slint::include_modules!();
 
+// The Settings window's platform-free half: everything whose whole effect is a
+// changed field in settings.json. Private, re-exported below: a public module
+// called `settings` would collide with the Windows shell's own, which is the
+// half that acts on the system.
+mod settings;
+pub use settings::{
+    apply_upload_fields, language_index, populate_settings, wire_persisted_settings,
+};
+
 /// A captured frame as a Slint image.
 ///
 /// Lives here because three crates were each carrying their own copy of the

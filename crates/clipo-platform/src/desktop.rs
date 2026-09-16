@@ -107,6 +107,27 @@ mod imp {
         })
     }
 
+
+    /// Whether the desktop asks for a dark appearance.
+    ///
+    /// `org.freedesktop.appearance color-scheme`, read through the Settings
+    /// portal — the same one GTK and Qt applications follow, so Clipo turns
+    /// dark when the rest of the session does. "No preference" and an
+    /// unreachable portal both mean light, which is the freedesktop default.
+    #[must_use]
+    pub fn prefers_dark() -> bool {
+        use ashpd::desktop::settings::{ColorScheme, Settings};
+
+        let Some(runtime) = crate::rt::shared() else { return false };
+        runtime.block_on(async {
+            let Ok(settings) = Settings::new().await else { return false };
+            settings
+                .color_scheme()
+                .await
+                .is_ok_and(|scheme| scheme == ColorScheme::PreferDark)
+        })
+    }
+
     /// Post a desktop notification through the portal.
     ///
     /// The portal rather than libnotify: it works identically inside and
@@ -154,6 +175,10 @@ mod imp {
 }
 
 pub use imp::{notify, tray_support};
+// Linux only: on Windows the shell reads the same preference out of the
+// registry and owns that code.
+#[cfg(target_os = "linux")]
+pub use imp::prefers_dark;
 
 #[cfg(test)]
 mod tests {

@@ -24,5 +24,6 @@ pub fn capture_dir(settings: &Settings) -> std::path::PathBuf {
 }
 
 pub mod gallery;
+pub mod prefs;
 pub mod tray;
 pub mod windows;

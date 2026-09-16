@@ -37,6 +37,9 @@ clipo-settings.workspace = true
 # SigV4 and, off Windows, the socket under it: the gallery and the viewer both
 # upload.
 clipo-net.workspace = true
+# The capture-folder picker. xdg-portal only: the GTK backend would pull a
+# toolkit and a second main loop into a process that has neither.
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 clipo-ui.workspace = true
 clipo-editor.workspace = true
 clipo-ocr.workspace = true

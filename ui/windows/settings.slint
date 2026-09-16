@@ -352,6 +352,15 @@ export component SettingsWindow inherits Window {
     in-out property <bool> rec-countdown;
     in-out property <bool> rec-software;
     in property <bool> system-dark;
+    // What this build can offer. All true on Windows; the Linux shell turns off
+    // what its desktop owns — the file association lives in the .desktop entry,
+    // shortcuts are rebound in system settings because the portal holds them,
+    // updates belong to the package manager, and click rings would need the
+    // RemoteDesktop portal (full input control, to draw a circle).
+    in property <bool> can-associate: true;
+    in property <bool> can-rebind-shortcuts: true;
+    in property <bool> can-update: true;
+    in property <bool> can-highlight-clicks: true;
     in-out property <int> upload-status; // status code (see UploadStatus); 0 = hidden
     in property <string> upload-detail;  // error message for the failure kinds
     in-out property <int> tab: 0; // 0 general · 1 storage · 2 recording · 3 shortcuts · 4 about · 5 capture
@@ -442,7 +451,7 @@ export component SettingsWindow inherits Window {
                     NavItem { icon: Icons.crop; label: @tr("Capture"); active: root.tab == 5; clicked => { root.tab = 5; } }
                     NavItem { icon: Icons.video; label: @tr("Recording"); active: root.tab == 2; clicked => { root.tab = 2; } }
                     NavItem { icon: Icons.folder-open; label: @tr("Storage"); active: root.tab == 1; clicked => { root.tab = 1; } }
-                    NavItem { icon: Icons.keyboard; label: @tr("Shortcuts"); active: root.tab == 3; clicked => { root.tab = 3; } }
+                    if root.can-rebind-shortcuts: NavItem { icon: Icons.keyboard; label: @tr("Shortcuts"); active: root.tab == 3; clicked => { root.tab = 3; } }
                     NavItem { icon: Icons.info; label: @tr("About"); active: root.tab == 4; clicked => { root.tab = 4; } }
                 }
             }
@@ -503,7 +512,7 @@ export component SettingsWindow inherits Window {
                 Rectangle { height: 1px; background: Theme.border-subtle; }
                 SettingRow { title: @tr("Launch Clipo at system startup"); subtitle: @tr("Clipo lives in the system tray. With this on, it starts automatically at login."); on <=> root.autostart; toggled(v) => { root.toggle-autostart(v); } }
                 Rectangle { height: 1px; background: Theme.border-subtle; }
-                SettingRow { title: @tr("Open images with Clipo"); subtitle: @tr("Add Clipo to the \"Open with\" menu for images"); on <=> root.open-with-images; toggled(v) => { root.toggle-open-with(v); } }
+                if root.can-associate: SettingRow { title: @tr("Open images with Clipo"); subtitle: @tr("Add Clipo to the \"Open with\" menu for images"); on <=> root.open-with-images; toggled(v) => { root.toggle-open-with(v); } }
                 Rectangle { height: 1px; background: Theme.border-subtle; }
                 Row {
                     title: @tr("Tray icon left-click");
@@ -655,7 +664,7 @@ export component SettingsWindow inherits Window {
                     SettingRow { title: @tr("Countdown before recording"); subtitle: @tr("A short countdown so you can switch windows first."); on <=> root.rec-countdown; toggled(v) => { root.toggle-rec-countdown(v); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
                     SettingRow { title: @tr("Record the cursor"); subtitle: @tr("Include the mouse pointer in the recording."); on <=> root.rec-cursor; toggled(v) => { root.toggle-record-cursor(v); } }
-                    SettingRow { title: @tr("Show mouse clicks"); subtitle: @tr("Marks each click with a brief ring while recording — handy for demos."); on <=> root.highlight-cursor; toggled(v) => { root.toggle-highlight-cursor(v); } }
+                    if root.can-highlight-clicks: SettingRow { title: @tr("Show mouse clicks"); subtitle: @tr("Marks each click with a brief ring while recording — handy for demos."); on <=> root.highlight-cursor; toggled(v) => { root.toggle-highlight-cursor(v); } }
                     Rectangle { height: 1px; background: Theme.border-subtle; }
                     SettingRow { title: @tr("Software encoder (compatibility)"); subtitle: @tr("Uses the CPU when the GPU encoder is unstable; turns itself on after a crash."); on <=> root.rec-software; toggled(v) => { root.toggle-rec-software(v); } }
                 }
@@ -728,43 +737,45 @@ export component SettingsWindow inherits Window {
                 }
                 Rectangle { height: 12px; }
                 Card {
-                    Row {
-                        title: @tr("Updates");
-                        subtitle:
-                            root.update-status == 1 ? @tr("Checking…")
-                            : root.update-status == 2 ? @tr("You're on the latest version.")
-                            : root.update-status == 3 ? @tr("Version {} is available.", root.update-detail)
-                            : root.update-status == 4 ? @tr("Couldn't check: {}", root.update-detail)
-                            : root.update-status == 5 ? @tr("Downloading update…")
-                            : root.update-status == 6 ? @tr("Update failed: {}", root.update-detail)
-                            : @tr("Check whether a newer version is available.");
-                        Rectangle {
-                            width: ut.width + 28px;
-                            height: 32px;
-                            border-radius: Theme.radius-sm;
-                            background: uta.has-hover ? Theme.surface-3 : Theme.surface-2;
-                            ut := Text {
-                                text: root.update-status == 5 ? @tr("Installing…") : (root.update-status == 3 ? @tr("Update now") : (root.update-status == 1 ? @tr("Checking…") : @tr("Check for updates")));
-                                color: root.update-status == 3 ? Theme.accent : Theme.fg;
-                                font-size: Theme.text-small;
-                                x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2;
-                            }
-                            uta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    if (root.update-status == 5) {
-                                        // downloading/installing — ignore
-                                    } else if (root.update-status == 3) {
-                                        root.install-update();
-                                    } else if (root.update-status != 1) {
-                                        root.check-updates();
+                    if root.can-update: VerticalLayout {
+                        Row {
+                            title: @tr("Updates");
+                            subtitle:
+                                root.update-status == 1 ? @tr("Checking…")
+                                : root.update-status == 2 ? @tr("You're on the latest version.")
+                                : root.update-status == 3 ? @tr("Version {} is available.", root.update-detail)
+                                : root.update-status == 4 ? @tr("Couldn't check: {}", root.update-detail)
+                                : root.update-status == 5 ? @tr("Downloading update…")
+                                : root.update-status == 6 ? @tr("Update failed: {}", root.update-detail)
+                                : @tr("Check whether a newer version is available.");
+                            Rectangle {
+                                width: ut.width + 28px;
+                                height: 32px;
+                                border-radius: Theme.radius-sm;
+                                background: uta.has-hover ? Theme.surface-3 : Theme.surface-2;
+                                ut := Text {
+                                    text: root.update-status == 5 ? @tr("Installing…") : (root.update-status == 3 ? @tr("Update now") : (root.update-status == 1 ? @tr("Checking…") : @tr("Check for updates")));
+                                    color: root.update-status == 3 ? Theme.accent : Theme.fg;
+                                    font-size: Theme.text-small;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                                uta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        if (root.update-status == 5) {
+                                            // downloading/installing — ignore
+                                        } else if (root.update-status == 3) {
+                                            root.install-update();
+                                        } else if (root.update-status != 1) {
+                                            root.check-updates();
+                                        }
                                     }
                                 }
                             }
                         }
+                        Rectangle { height: 1px; background: Theme.border-subtle; }
                     }
-                    Rectangle { height: 1px; background: Theme.border-subtle; }
                     Row {
                         title: @tr("Diagnostic");
                         subtitle: @tr("Copies the version block to the clipboard. Paste into a bug report for exact reproducibility.");

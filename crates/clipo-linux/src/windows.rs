@@ -23,7 +23,7 @@ use clipo_settings::{
     cached_upload_url, load_settings, remember_upload_url, upload_key, upload_location,
 };
 use clipo_ui::{EditorWindow, HistoryWindow, MenuWindow, OcrWindow, ViewerWindow};
-use slint::ComponentHandle as _;
+use slint::ComponentHandle;
 
 use crate::gallery;
 
@@ -86,7 +86,7 @@ pub struct MenuActions {
 pub fn build_menu(actions: MenuActions) -> Result<(), slint::PlatformError> {
     let menu = MenuWindow::new()?;
     menu.set_can_record_region(false);
-    menu.set_can_open_settings(false);
+    menu.set_can_open_settings(true);
 
     // Every cell hides the menu first: it is a launcher, and leaving it over
     // the screen it is about to capture would put it in the shot.
@@ -104,6 +104,10 @@ pub fn build_menu(actions: MenuActions) -> Result<(), slint::PlatformError> {
     menu.on_open_history(|| {
         hide_menu();
         show_history(crate::capture_dir(&load_settings()));
+    });
+    menu.on_open_settings(|| {
+        hide_menu();
+        crate::prefs::show();
     });
     menu.on_dismiss(hide_menu);
 
@@ -128,6 +132,30 @@ fn hide_menu() {
             let _ = menu.hide();
         }
     });
+}
+
+/// Apply a theme to every window this module holds.
+///
+/// Slint's `Theme` is a global *per component instance*, so a window built
+/// before the switch keeps the old one until it is told. They are all built at
+/// startup and reused, which is exactly the case that needs this.
+pub fn apply_theme(dark: bool) {
+    // Written out per window rather than through a helper: `global::<Theme>()`
+    // is implemented per component type, so a generic one does not compile.
+    macro_rules! theme {
+        ($cell:ident) => {
+            $cell.with(|c| {
+                if let Some(w) = c.borrow().as_ref() {
+                    w.global::<clipo_ui::Theme<'_>>().set_dark(dark);
+                }
+            });
+        };
+    }
+    theme!(HISTORY);
+    theme!(VIEWER);
+    theme!(EDITOR);
+    theme!(OCR);
+    theme!(MENU);
 }
 
 /// Show the gallery, loading the capture folder in the background.

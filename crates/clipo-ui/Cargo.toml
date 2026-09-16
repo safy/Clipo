@@ -21,6 +21,9 @@ workspace = true
 
 [dependencies]
 clipo-core.workspace = true
+# The Settings window reads and writes the schema; see src/settings.rs.
+clipo-settings.workspace = true
+tracing.workspace = true
 slint = { version = "1", features = ["raw-window-handle-06"] }
 
 [build-dependencies]

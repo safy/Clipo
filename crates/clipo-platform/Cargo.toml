@@ -42,7 +42,7 @@ clipo-capture.workspace = true
 # regardless, and `pipewiresrc` handles format negotiation — measured at 29-42 ms
 # to the first buffer, so there is nothing to win by hand-rolling it.
 [target.'cfg(target_os = "linux")'.dependencies]
-ashpd = { version = "0.13", features = ["screencast", "notification", "global_shortcuts"] }
+ashpd = { version = "0.13", features = ["screencast", "notification", "global_shortcuts", "settings"] }
 # Asking the bus whether anything is showing tray icons. ashpd pulls zbus in
 # anyway; naming it here is what makes that dependency deliberate.
 zbus = "5"
