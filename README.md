@@ -2,14 +2,14 @@
 
 # Clipo
 
-**Fast, lightweight native Windows screenshot + screen recording.**
+**Fast, lightweight native screenshot + screen recording.**
 
 Capture a region, window or the whole screen, annotate it, record video with audio,
 run OCR, and share — all from the tray, in a **single process** (no per-window
 renderers). Built in **Rust + [Slint](https://slint.dev)**.
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-&nbsp;![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
+&nbsp;![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D6)
 &nbsp;![Rust](https://img.shields.io/badge/Rust-stable-CE422B)
 &nbsp;![Slint](https://img.shields.io/badge/UI-Slint-2379F4)
 
@@ -151,11 +151,50 @@ cargo build --release
 GIF export looks for `ffmpeg.exe` next to the executable (or on `PATH`); it's an
 optional feature and degrades gracefully when absent.
 
+### Linux
+
+Clipo builds for Linux from this same tree. The shells differ — Windows talks
+to Win32 and DXGI, Linux to xdg-desktop-portal and PipeWire — but everything
+between them is shared: the windows, the editor, the image pipeline, the
+settings schema, the request signing.
+
+```sh
+sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+                 libxkbcommon-dev libfontconfig1-dev
+./crates/clipo-linux/install.sh --release
+```
+
+Install rather than `cargo run`: the GlobalShortcuts portal refuses an app it
+cannot identify, and identity means an installed `.desktop` file plus a process
+the desktop launched. Started from a terminal, Clipo works — with no global
+shortcuts at all. Launch it from the applications menu instead.
+
+What the session has to provide:
+
+| For | It needs |
+| --- | --- |
+| Capture and recording | `xdg-desktop-portal` with a ScreenCast backend, and PipeWire |
+| Global shortcuts | a portal implementing `org.freedesktop.portal.GlobalShortcuts` (GNOME 45+, KDE 6) |
+| Tray icon | something showing StatusNotifierItems — on GNOME, the AppIndicator extension |
+| GIF export | `ffmpeg` on `PATH` |
+
+Each of those is checked at startup and reported; what is missing is named,
+and the rest keeps working.
+
+The Linux shell is a separate binary for now (`clipo-linux`), which is staging
+rather than a fork — every piece of substance is in the crates both sides
+compose. It merges into one binary when the Windows shell stops calling Win32
+directly.
+
 ### Quality gate
 ```sh
-cargo clippy --all-targets   # pedantic + nursery
-cargo test                   # unit tests (incl. the AWS SigV4 reference vectors)
+cargo clippy --workspace --all-targets   # pedantic + nursery
+cargo test --workspace                   # incl. the AWS SigV4 reference vectors
 ```
+
+On Linux the same gate runs over the crates that must build off Windows — the
+ten in `.github/workflows/ci.yml`. Adding a crate to that list is a claim that
+it is platform-free, and the job is what checks it.
 
 ### Installer
 The per-user installer (`Clipo-Setup.exe`) and the `latest.json` auto-update
