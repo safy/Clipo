@@ -49,6 +49,11 @@ fn shortcut_specs() -> Vec<ShortcutSpec> {
             preferred: "SHIFT+Print".into(),
         },
         ShortcutSpec {
+            id: "capture-window".into(),
+            description: "Capture a window".into(),
+            preferred: "ALT+Print".into(),
+        },
+        ShortcutSpec {
             id: "history".into(),
             description: "Open Clipo's history".into(),
             preferred: "CTRL+SHIFT+h".into(),
@@ -139,10 +144,24 @@ fn deliver(img: &clipo_core::CapturedImage) {
     windows::show_viewer(&path);
 }
 
+/// What a capture is aimed at. The picker for a window is the portal's own, so
+/// that case reaches the backend as a target rather than as a UI of ours.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shot {
+    Region,
+    Screen,
+    Window,
+}
+
 /// Run one capture. On the UI thread, always.
-fn capture(screens: &Rc<Screens>, region: bool) {
+fn capture(screens: &Rc<Screens>, shot: Shot) {
     let t = Instant::now();
-    let frame = match screens.grab(GrabTarget::FullVirtual) {
+    let target = if shot == Shot::Window {
+        GrabTarget::InteractiveWindow
+    } else {
+        GrabTarget::FullVirtual
+    };
+    let frame = match screens.grab(target) {
         Ok(f) => f,
         Err(e) => {
             // A dismissed consent dialog is the user saying no, not a fault.
@@ -152,7 +171,7 @@ fn capture(screens: &Rc<Screens>, region: bool) {
     };
     tracing::info!(ms = t.elapsed().as_millis(), "screen frozen");
 
-    if !region {
+    if shot != Shot::Region {
         deliver(&frame);
         return;
     }
@@ -211,9 +230,14 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
                 windows::show_history(capture_dir(&load_settings()));
                 return;
             }
+            let shot = match id.as_str() {
+                "capture-full" => Shot::Screen,
+                "capture-window" => Shot::Window,
+                _ => Shot::Region,
+            };
             SCREENS.with(|s| {
                 if let Some(screens) = s.borrow().as_ref() {
-                    capture(screens, id != "capture-full");
+                    capture(screens, shot);
                 }
             });
         });
@@ -249,10 +273,15 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
             tray::Action::Quit => {
                 let _ = slint::quit_event_loop();
             }
-            tray::Action::CaptureRegion | tray::Action::CaptureScreen => {
+            tray::Action::CaptureRegion | tray::Action::CaptureScreen | tray::Action::CaptureWindow => {
+                let shot = match action {
+                    tray::Action::CaptureScreen => Shot::Screen,
+                    tray::Action::CaptureWindow => Shot::Window,
+                    _ => Shot::Region,
+                };
                 SCREENS.with(|s| {
                     if let Some(screens) = s.borrow().as_ref() {
-                        capture(screens, action == tray::Action::CaptureRegion);
+                        capture(screens, shot);
                     }
                 });
             }

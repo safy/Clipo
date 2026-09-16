@@ -30,6 +30,7 @@
 pub enum Action {
     CaptureRegion,
     CaptureScreen,
+    CaptureWindow,
     History,
     Quit,
 }
@@ -76,6 +77,7 @@ impl ksni::Tray for ClipoTray {
         vec![
             item("Capture region", Action::CaptureRegion),
             item("Capture screen", Action::CaptureScreen),
+            item("Capture window", Action::CaptureWindow),
             MenuItem::Separator,
             item("History", Action::History),
             MenuItem::Separator,
