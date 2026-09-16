@@ -9,18 +9,19 @@
 //! out on its first show, so building one per open makes the first one appear
 //! at the wrong size.
 //!
-//! # What is deliberately not wired
-//!
-//! The cards and the viewer offer OCR, GIF export, upload and edit. Those are
-//! not implemented on this shell yet, and the honest thing is to leave the
-//! callback logging rather than silently doing nothing — a button that appears
-//! to work and does not is worse than one that says so.
+//! Every card and viewer action is wired: open, copy, edit, OCR, GIF export,
+//! upload, copy link, reveal and delete. The two that reach the network or the
+//! disk for seconds — upload and GIF export — run off the event loop and hop
+//! back to touch the UI.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use clipo_editor::EditorState;
+use clipo_settings::{
+    cached_upload_url, load_settings, remember_upload_url, upload_key, upload_location,
+};
 use clipo_ui::{EditorWindow, HistoryWindow, OcrWindow, ViewerWindow};
 use slint::ComponentHandle as _;
 
@@ -292,9 +293,77 @@ fn wire_ocr(ocr: &OcrWindow) {
     });
 }
 
-/// A callback the shell does not implement yet. Says so rather than pretending.
-fn unimplemented(what: &str) {
-    tracing::warn!("{what} is not available in the Linux shell yet");
+/// Upload one capture and put its public link on the clipboard.
+///
+/// Off the UI thread: this is a PUT of the whole file over the network, and
+/// the gallery it was started from has to stay usable while it runs.
+///
+/// The signing is clipo-net, shared with the Windows build; what differs is
+/// the socket under it — ureq over rustls here, WinHTTP there — and that is
+/// the whole of the difference.
+fn upload(path: &std::path::Path) {
+    let settings = load_settings();
+    if !settings.upload_ready() {
+        tracing::warn!("upload is not configured — fill the keys in Settings first");
+        return;
+    }
+    // An already-uploaded file answers from the cache, which is also what
+    // makes a second click cheap instead of a second PUT.
+    if let Some(url) = cached_upload_url(&settings.r2_public_url, path) {
+        copy_link(&url);
+        return;
+    }
+    let Some((key, content_type)) = upload_key(path) else {
+        tracing::warn!(path = %path.display(), "no usable file name to upload under");
+        return;
+    };
+    let path = path.to_path_buf();
+    std::thread::spawn(move || {
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(e) => {
+                tracing::error!(path = %path.display(), error = %e, "read for upload");
+                return;
+            }
+        };
+        let (endpoint, region) = upload_location(&settings);
+        let target = clipo_net::S3Target {
+            endpoint: &endpoint,
+            region: &region,
+            access_key_id: &settings.r2_access_key_id,
+            secret_access_key: &settings.r2_secret_access_key,
+            bucket: &settings.r2_bucket,
+            public_url: &settings.r2_public_url,
+        };
+        match clipo_net::upload(&target, &bytes, &key, content_type) {
+            Ok(url) => {
+                remember_upload_url(&settings.r2_public_url, &path, &url);
+                // Back on the event loop: the clipboard is the shell's, and
+                // on Wayland it belongs to a window that has to stay alive to
+                // serve it.
+                let _ = slint::invoke_from_event_loop(move || copy_link(&url));
+            }
+            Err(e) => tracing::error!(path = %path.display(), error = %e, "upload"),
+        }
+    });
+}
+
+/// Copy the link of a capture that has already been uploaded. Says so when
+/// there is none rather than copying an empty string.
+fn copy_uploaded_link(path: &std::path::Path) {
+    let settings = load_settings();
+    if let Some(url) = cached_upload_url(&settings.r2_public_url, path) {
+        copy_link(&url);
+    } else {
+        tracing::warn!(path = %path.display(), "not uploaded yet — nothing to copy");
+    }
+}
+
+fn copy_link(url: &str) {
+    match clipo_platform::copy_text(url) {
+        Ok(()) => tracing::info!(url, "link copied"),
+        Err(e) => tracing::warn!(url, error = %e, "copy link"),
+    }
 }
 
 fn wire_history(history: &HistoryWindow) {
@@ -387,8 +456,8 @@ fn wire_history(history: &HistoryWindow) {
             });
         });
     });
-    history.on_upload_capture(|_| unimplemented("cloud upload"));
-    history.on_copy_link_capture(|_| unimplemented("copying an upload link"));
+    history.on_upload_capture(|path| upload(std::path::Path::new(path.as_str())));
+    history.on_copy_link_capture(|path| copy_uploaded_link(std::path::Path::new(path.as_str())));
 }
 
 fn wire_viewer(viewer: &ViewerWindow) {
@@ -481,6 +550,14 @@ fn wire_viewer(viewer: &ViewerWindow) {
             show_editor(&path);
         }
     });
-    viewer.on_upload(|| unimplemented("cloud upload"));
-    viewer.on_copy_link(|| unimplemented("copying an upload link"));
+    viewer.on_upload(|| {
+        if let Some(path) = current() {
+            upload(&path);
+        }
+    });
+    viewer.on_copy_link(|| {
+        if let Some(path) = current() {
+            copy_uploaded_link(&path);
+        }
+    });
 }

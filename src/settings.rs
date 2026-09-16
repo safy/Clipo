@@ -97,24 +97,7 @@ pub fn upload_capture_blocking(s: &Settings, path: &Path) -> Result<String, Stri
         return Ok(url);
     }
     let (endpoint, region) = upload_location(s);
-    let key = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or("invalid capture path")?
-        .to_owned();
-    let ext = path
-        .extension()
-        .and_then(std::ffi::OsStr::to_str)
-        .unwrap_or_default();
-    let content_type = if ext.eq_ignore_ascii_case("mp4") {
-        "video/mp4"
-    } else if ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg") {
-        "image/jpeg"
-    } else if ext.eq_ignore_ascii_case("gif") {
-        "image/gif"
-    } else {
-        "image/png"
-    };
+    let (key, content_type) = upload_key(path).ok_or("invalid capture path")?;
     let bytes = std::fs::read(path).map_err(|e| format!("read: {e}"))?;
     let target = upload::S3Target {
         endpoint: &endpoint,

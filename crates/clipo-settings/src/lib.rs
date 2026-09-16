@@ -224,6 +224,29 @@ fn cache_key(public_url: &str, path: &Path) -> String {
     format!("{public_url}|{}", path.display())
 }
 
+/// The object key and content type a capture is uploaded under: its file name,
+/// and the media type its extension implies.
+///
+/// Shared because both shells need exactly this pair before they can sign a
+/// request, and a key derived twice is a key that can differ — the signature
+/// covers it, so the two sides disagreeing is a 403 with nothing to read.
+/// `None` when the path has no usable file name.
+#[must_use]
+pub fn upload_key(path: &Path) -> Option<(String, &'static str)> {
+    let key = path.file_name().and_then(|n| n.to_str())?.to_owned();
+    let ext = path.extension().and_then(std::ffi::OsStr::to_str).unwrap_or_default();
+    let content_type = if ext.eq_ignore_ascii_case("mp4") {
+        "video/mp4"
+    } else if ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg") {
+        "image/jpeg"
+    } else if ext.eq_ignore_ascii_case("gif") {
+        "image/gif"
+    } else {
+        "image/png"
+    };
+    Some((key, content_type))
+}
+
 #[must_use]
 pub fn cached_upload_url(public_url: &str, path: &Path) -> Option<String> {
     let body = std::fs::read_to_string(uploads_cache_path()).ok()?;

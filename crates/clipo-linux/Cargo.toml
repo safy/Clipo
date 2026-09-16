@@ -34,6 +34,9 @@ clipo-image.workspace = true
 clipo-platform.workspace = true
 clipo-selection.workspace = true
 clipo-settings.workspace = true
+# SigV4 and, off Windows, the socket under it: the gallery and the viewer both
+# upload.
+clipo-net.workspace = true
 clipo-ui.workspace = true
 clipo-editor.workspace = true
 clipo-ocr.workspace = true
