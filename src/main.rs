@@ -491,7 +491,7 @@ const HISTORY_W: f32 = 1100.0;
 const HISTORY_H: f32 = 680.0;
 
 /// Handler for a second launch forwarded over the single-instance pipe.
-type ReopenFn = Box<dyn Fn(Option<PathBuf>)>;
+type ReopenFn = Box<dyn Fn(&str)>;
 
 /// Finishes a stopped recording once its file is complete: poster frame, stash
 /// the path, show the actions panel. Installed in `main` (it needs UI-thread
@@ -504,8 +504,7 @@ thread_local! {
 
 thread_local! {
     // Set once the windows exist. A later launch, forwarded over the
-    // single-instance pipe, calls this on the UI thread: Some(path) opens the
-    // viewer, None surfaces the quick-access bar.
+    // single-instance pipe, calls this on the UI thread.
     static REOPEN: RefCell<Option<ReopenFn>> = const { RefCell::new(None) };
 }
 
@@ -619,16 +618,27 @@ fn install_editor_fonts() {
     ]);
 }
 
+fn taskbar_action(arg: &str) -> Option<&str> {
+    match arg.strip_prefix("--taskbar=")? {
+        action @ ("menu" | "region" | "record-region" | "ocr" | "history" | "settings") => {
+            Some(action)
+        }
+        _ => None,
+    }
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     install_tracing();
     install_editor_fonts();
     // Single instance: if another Clipo already owns the pipe, forward our
-    // argument (image path, or empty) to it and exit — no stacked tray copies.
+    // argument (taskbar action, image path, or empty) to it and exit.
     let forward = std::env::args()
         .skip(1)
-        .map(PathBuf::from)
-        .find(|p| is_media(p) && p.is_file())
-        .map(|p| p.to_string_lossy().into_owned())
+        .find(|arg| {
+            let path = Path::new(arg);
+            taskbar_action(arg).is_some() || (is_media(path) && path.is_file())
+        })
+        .or_else(|| std::env::args().find(|arg| arg == "--startup"))
         .unwrap_or_default();
     // `--updated` marks the relaunch after a self-update: the prior instance is
     // exiting and about to release the single-instance pipe, so wait for it
@@ -1514,7 +1524,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let qw = quick_w.as_weak();
     let hk_state_timer = hk_state.clone();
     let bw_hk = rec_bar.as_weak();
-    let recorder_tray = recorder;
+    let recorder_tray = recorder.clone();
     let ocr_region = start_ocr_region.clone();
     let timer = slint::Timer::default();
     let mut tray_settle = 0u8; // skip the focus-loss poll for a few ticks after opening
@@ -1680,46 +1690,37 @@ fn main() -> Result<(), slint::PlatformError> {
         set_image_association(s.open_with_images);
     }
 
-    // Launched with an image path (Explorer "Open with" / CLI)? Open it in the
-    // viewer. Launched at login (--startup)? Stay in the tray. Otherwise (a bare
-    // user launch) open the quick-access bar.
-    let arg_media = std::env::args()
-        .skip(1)
-        .map(PathBuf::from)
-        .find(|p| is_media(p) && p.is_file());
-    if let Some(path) = arg_media {
-        open_in_viewer(&viewer_w.as_weak(), &viewer_state, path);
-    } else if std::env::args().any(|a| a == "--startup") {
-        // Launched by Windows at login (see set_autostart): stay resident in the
-        // tray, don't pop the menu in the user's face.
-    } else {
-        let open = show_quick.clone();
-        slint::Timer::single_shot(Duration::from_millis(150), move || open());
-    }
-
-    // Route later launches (forwarded over the single-instance pipe) to the
-    // live windows: an image path opens the viewer, a bare relaunch the bar.
+    // Use the same dispatch for a cold launch and for a shortcut routed to the
+    // running instance. Taskbar buttons reuse the tray's action handlers.
     {
         let vw = viewer_w.as_weak();
-        let vs = viewer_state;
+        let tray = tray_w.as_weak();
+        let quick = quick_w.as_weak();
         REOPEN.with(|r| {
-            *r.borrow_mut() = Some(Box::new(move |media: Option<PathBuf>| match media {
-                Some(p) => open_in_viewer(&vw, &vs, p),
-                None => show_quick(),
+            *r.borrow_mut() = Some(Box::new(move |arg| {
+                if let Some(action) = taskbar_action(arg) {
+                    if recorder.borrow().is_some() && !matches!(action, "history" | "settings") {
+                        return;
+                    }
+                    if let Some(w) = quick.upgrade() { let _ = w.hide(); }
+                    if let Some(t) = tray.upgrade() { t.invoke_pick(action.into()); }
+                } else if arg.is_empty() {
+                    show_quick();
+                } else if arg != "--startup" {
+                    open_in_viewer(&vw, &viewer_state, PathBuf::from(arg));
+                }
             }));
         });
+    }
+    if forward != "--startup" {
+        slint::Timer::single_shot(Duration::from_millis(150), move || reopen(&forward));
     }
     // Report back whether the UI thread actually ran the relaunch: a silence here
     // is how that launch learns this instance is wedged and replaces it.
     ipc_server.run(|msg| {
         let (done, ran) = std::sync::mpsc::sync_channel(1);
         if slint::invoke_from_event_loop(move || {
-            let media = (!msg.is_empty()).then(|| PathBuf::from(&msg));
-            REOPEN.with(|r| {
-                if let Some(f) = r.borrow().as_ref() {
-                    f(media);
-                }
-            });
+            reopen(&msg);
             let _ = done.send(());
         })
         .is_err()
@@ -1734,6 +1735,14 @@ fn main() -> Result<(), slint::PlatformError> {
     slint::run_event_loop_until_quit()?;
     let _ = timer;
     Ok(())
+}
+
+fn reopen(arg: &str) {
+    REOPEN.with(|r| {
+        if let Some(f) = r.borrow().as_ref() {
+            f(arg);
+        }
+    });
 }
 
 /// Wire the lightbox viewer — browse siblings + copy/ocr/edit/reveal/upload
@@ -2578,6 +2587,15 @@ fn wire_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn taskbar_shortcuts_only_accept_supported_actions() {
+        for action in ["menu", "region", "record-region", "ocr", "history", "settings"] {
+            assert_eq!(taskbar_action(&format!("--taskbar={action}")), Some(action));
+        }
+        assert_eq!(taskbar_action("--taskbar=quit"), None);
+        assert_eq!(taskbar_action("capture.png"), None);
+    }
     use crate::{recording::recording_bitrate, settings::*};
     use std::path::Path;
 

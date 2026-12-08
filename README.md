@@ -89,6 +89,23 @@ Once installed, Clipo keeps itself up to date.
 
 ## Windows taskbar
 
+On Windows 10, you can put six direct Clipo actions **inside** the taskbar:
+
+1. Run `installer\install-taskbar-toolbar.ps1` in PowerShell. Use `-Executable`
+   to specify a different path to the built `clipo.exe`.
+2. Right-click a blank part of the taskbar and select **Toolbars → New toolbar**.
+   Select `%LOCALAPPDATA%\Clipo\Taskbar`.
+3. If the toolbar shows `»` instead of all six icons, unlock the taskbar and
+   drag the toolbar's handle to give it more room. Turn off **Show Text** and
+   **Show title** in the toolbar's context menu to keep just the icons. Lock the
+   taskbar again to keep the layout in place.
+
+The toolbar stays on the taskbar when Clipo exits. Each button starts Clipo as
+needed and runs its action directly. While recording, History and Settings are
+still available and use the recording bar to control the active recording.
+
+### Pinned shortcut
+
 Right-click Clipo in Start and choose **Pin to taskbar**. For a portable build,
 pin `clipo.exe` from Explorer. Clicking the pinned icon opens a compact bar
 above the taskbar with the full capture menu, screenshots, region recording,
