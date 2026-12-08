@@ -16,11 +16,11 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CalculatePopupWindowPosition, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
+    CalculatePopupWindowPosition, GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
     LoadImageW, SetClassLongPtrW, SetForegroundWindow, SetWindowPos, ShowWindow, GCLP_HICON,
     GCLP_HICONSM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED,
     SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_WORKAREA,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SW_RESTORE, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_WORKAREA,
     SetWindowLongPtrW, GWL_EXSTYLE, USER_DEFAULT_SCREEN_DPI, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
@@ -273,26 +273,27 @@ pub fn place_bottom_center(win: &slint::Window) -> bool {
 }
 
 /// A tool window keeps the pinned shortcut usable while the palette is open.
-pub fn show_taskbar_popup(component: &impl ComponentHandle) {
-    if component.show().is_err() {
-        return;
-    }
-    let win = component.window();
+pub fn show_taskbar_popup(win: &slint::Window) {
     let Some(hwnd) = hwnd_of(win) else { return };
     prepare_window(win);
-    // SAFETY: hwnd belongs to this live popup. Winit creates it on first show;
-    // hide it briefly to let Explorer pick up the changed taskbar style.
+    // SAFETY: hwnd belongs to the popup and cursor is a live out-parameter.
     unsafe {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let tool_style = (style & !(WS_EX_APPWINDOW.0 as isize)) | (WS_EX_TOOLWINDOW.0 as isize);
         if style != tool_style {
-            let _ = ShowWindow(hwnd, SW_HIDE);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, tool_style);
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+            let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
         }
-        place_bottom_center(win);
-        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW;
-        let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
-        let _ = SetForegroundWindow(hwnd);
+        let mut cursor = POINT::default();
+        if GetCursorPos(&raw mut cursor).is_ok()
+            && monitor_info(hwnd, false).is_some_and(|mi| cursor.y >= mi.rcWork.bottom)
+        {
+            place_at_cursor_topmost(win, cursor.x, cursor.y);
+        } else {
+            place_bottom_center(win);
+            let _ = SetForegroundWindow(hwnd);
+        }
     }
 }
 

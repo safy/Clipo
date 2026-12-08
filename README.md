@@ -93,7 +93,7 @@ Right-click Clipo in Start and choose **Pin to taskbar**. For a portable build,
 pin `clipo.exe` from Explorer. Clicking the pinned icon opens a compact bar
 above the taskbar with the full capture menu, screenshots, region recording,
 OCR, history, and settings. During a recording it offers stop and pause/resume.
-Press **Esc** or click elsewhere to close the bar. **PrintScreen** still opens
+Press **Esc** or click the pinned icon again to close the bar. **PrintScreen** still opens
 the full capture menu.
 
 ## Keyboard shortcuts

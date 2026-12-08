@@ -1488,16 +1488,23 @@ fn main() -> Result<(), slint::PlatformError> {
             if let Some(t) = tray.upgrade() { t.invoke_pick(id); }
         }
     });
-    let quick_opened = Rc::new(Cell::new(None::<std::time::Instant>));
     let show_quick = Rc::new({
         let quick = quick_w.as_weak();
         let recorder = recorder.clone();
-        let opened = quick_opened.clone();
         move || {
             if let Some(w) = quick.upgrade() {
                 w.set_recording(recorder.borrow().is_some());
-                show_taskbar_popup(&w);
-                opened.set(Some(std::time::Instant::now()));
+                if hwnd_of(w.window()).is_some_and(|hwnd| {
+                    // SAFETY: hwnd belongs to this live popup.
+                    unsafe { IsWindowVisible(hwnd) }.as_bool()
+                }) {
+                    let _ = w.hide();
+                } else if w.show().is_ok() {
+                    let quick = w.as_weak();
+                    slint::Timer::single_shot(Duration::from_millis(32), move || {
+                        if let Some(w) = quick.upgrade() { show_taskbar_popup(w.window()); }
+                    });
+                }
             }
         }
     });
@@ -1514,15 +1521,6 @@ fn main() -> Result<(), slint::PlatformError> {
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(80), move || {
         if let Some(w) = qw.upgrade() {
             w.set_recording(recorder_tray.borrow().is_some());
-            if quick_opened.get().is_some_and(|t| t.elapsed() >= Duration::from_millis(240)) {
-                if let Some(hwnd) = hwnd_of(w.window()) {
-                    // SAFETY: hwnd belongs to this live popup.
-                    if unsafe { GetForegroundWindow() } != hwnd {
-                        let _ = w.hide();
-                        quick_opened.set(None);
-                    }
-                }
-            }
         }
         while let Ok(ev) = global_hotkey::GlobalHotKeyEvent::receiver().try_recv() {
             if ev.state != global_hotkey::HotKeyState::Pressed {
