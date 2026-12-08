@@ -30,6 +30,7 @@ use windows::Win32::System::Pipes::{
     PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT,
 };
 use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 
 /// How long each side waits for the owner's UI thread to run the forwarded
 /// handler. Deliberately generous: a healthy owner answers in milliseconds, and
@@ -187,6 +188,11 @@ fn forward(path: &str, arg: &str) -> Forwarded {
     // identified. `None` only means we have nobody to replace — the argument is
     // handed over either way.
     let pid = server_pid(&pipe);
+    if let Some(pid) = pid {
+        // SAFETY: pid is the server on this connection. The shell-launched
+        // process transfers any foreground permission it has to that server.
+        let _ = unsafe { AllowSetForegroundWindow(pid) };
+    }
     let (tx, rx) = mpsc::sync_channel(1);
     // One write, so the owner's single ReadFile gets the whole message.
     let mut payload = Vec::with_capacity(arg.len() + 1);

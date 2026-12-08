@@ -1,0 +1,74 @@
+import { Theme, Icons } from "../theme.slint";
+import { IconButton } from "../components.slint";
+
+component QuickButton inherits FocusScope {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked();
+    width: 34px;
+    height: 32px;
+
+    key-pressed(event) => {
+        if (event.text == " " || event.text == Key.Return) {
+            root.clicked();
+            return accept;
+        }
+        reject
+    }
+
+    IconButton {
+        width: parent.width;
+        height: parent.height;
+        icon: root.icon;
+        icon-size: 19px;
+        a11y-label: root.label;
+        border-width: root.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component QuickAccessWindow inherits Window {
+    title: "Clipo";
+    no-frame: true;
+    background: transparent;
+    width: 226px;
+    height: 42px;
+    in property <bool> recording;
+    callback pick(string);
+    callback dismiss();
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.dismiss();
+                return accept;
+            }
+            reject
+        }
+
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: Theme.surface-0;
+            border-color: Theme.border-subtle;
+            border-width: 1px;
+            border-radius: Theme.radius-lg;
+
+            HorizontalLayout {
+                alignment: center;
+                padding: 5px;
+                spacing: 2px;
+                if !root.recording: QuickButton { icon: Icons.grid; label: @tr("All-in-one menu"); clicked => { root.pick("menu"); } }
+                if !root.recording: QuickButton { icon: Icons.crop; label: @tr("Capture area"); clicked => { root.pick("region"); } }
+                if !root.recording: QuickButton { icon: Icons.video; label: @tr("Record area"); clicked => { root.pick("record-region"); } }
+                if !root.recording: QuickButton { icon: Icons.scan-text; label: @tr("Extract text"); clicked => { root.pick("ocr"); } }
+                if root.recording: QuickButton { icon: Icons.square-filled; label: @tr("Stop recording"); clicked => { root.pick("recording-stop"); } }
+                if root.recording: QuickButton { icon: Icons.pause; label: @tr("Pause / resume"); clicked => { root.pick("recording-pause"); } }
+                QuickButton { icon: Icons.photo; label: @tr("History"); clicked => { root.pick("history"); } }
+                QuickButton { icon: Icons.settings; label: @tr("Settings"); clicked => { root.pick("settings"); } }
+            }
+        }
+    }
+}

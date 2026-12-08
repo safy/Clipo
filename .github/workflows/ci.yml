@@ -52,6 +52,13 @@ jobs:
       - name: Build (release)
         run: cargo build --release
 
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: clipo-windows
+          path: target/release/clipo.exe
+          if-no-files-found: error
+
   portable:
     name: Linux — portable crates and the Linux backend
     runs-on: ubuntu-latest

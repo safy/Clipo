@@ -16,12 +16,12 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CalculatePopupWindowPosition, GetSystemMetrics, GetWindowRect, IsIconic, IsWindowVisible,
+    CalculatePopupWindowPosition, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
     LoadImageW, SetClassLongPtrW, SetForegroundWindow, SetWindowPos, ShowWindow, GCLP_HICON,
     GCLP_HICONSM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED,
     SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SWP_SHOWWINDOW, SW_RESTORE, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_WORKAREA,
-    USER_DEFAULT_SCREEN_DPI,
+    SetWindowLongPtrW, GWL_EXSTYLE, USER_DEFAULT_SCREEN_DPI, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
 /// The HWND behind a Slint window, via the raw-window-handle bridge. None until
@@ -270,6 +270,28 @@ pub fn place_bottom_center(win: &slint::Window) -> bool {
         let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, 0, 0, SWP_NOSIZE);
     }
     true
+}
+
+/// A tool window keeps the pinned shortcut usable while the palette is open.
+pub fn show_taskbar_popup(component: &impl ComponentHandle) {
+    let win = component.window();
+    if let Some(hwnd) = hwnd_of(win) {
+        // SAFETY: the live HWND belongs to this popup. Change its shell style
+        // before showing it so Explorer never creates a running taskbar button.
+        unsafe {
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let style = (style & !(WS_EX_APPWINDOW.0 as isize)) | (WS_EX_TOOLWINDOW.0 as isize);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+        }
+    }
+    if component.show().is_ok() {
+        prepare_window(win);
+        place_bottom_center(win);
+        if let Some(hwnd) = hwnd_of(win) {
+            // SAFETY: hwnd belongs to the palette we just showed.
+            let _ = unsafe { SetForegroundWindow(hwnd) };
+        }
+    }
 }
 
 /// Cover the monitor work area (taskbar still visible), no topmost.

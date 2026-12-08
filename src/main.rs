@@ -53,6 +53,7 @@ use settings::{load_settings, default_settings, upload_capture_blocking, save_se
 use win::{
     prepare_window, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
+    show_taskbar_popup,
     show_recentered,
 };
 pub(crate) use win::{show_centered, show_remembered};
@@ -504,7 +505,7 @@ thread_local! {
 thread_local! {
     // Set once the windows exist. A later launch, forwarded over the
     // single-instance pipe, calls this on the UI thread: Some(path) opens the
-    // viewer, None surfaces the all-in-one menu (CleanShot convention).
+    // viewer, None surfaces the quick-access bar.
     static REOPEN: RefCell<Option<ReopenFn>> = const { RefCell::new(None) };
 }
 
@@ -679,6 +680,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let rec_bar = RecordingBarWindow::new()?;
     // editor_w is built eagerly just below (after editor_state) — see EDITOR.
     let tray_w = TrayMenuWindow::new()?;
+    let quick_w = QuickAccessWindow::new()?;
     // Viewer browse list + index (used by history/actions to open the viewer).
     let viewer_state: ViewerState = Rc::new(RefCell::new((Vec::new(), 0)));
     // Active recording (recorder + output path); None when idle.
@@ -1474,8 +1476,35 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    quick_w.on_dismiss({
+        let w = quick_w.as_weak();
+        move || { if let Some(w) = w.upgrade() { let _ = w.hide(); } }
+    });
+    quick_w.on_pick({
+        let quick = quick_w.as_weak();
+        let tray = tray_w.as_weak();
+        move |id| {
+            if let Some(w) = quick.upgrade() { let _ = w.hide(); }
+            if let Some(t) = tray.upgrade() { t.invoke_pick(id); }
+        }
+    });
+    let quick_opened = Rc::new(Cell::new(None::<std::time::Instant>));
+    let show_quick = Rc::new({
+        let quick = quick_w.as_weak();
+        let recorder = recorder.clone();
+        let opened = quick_opened.clone();
+        move || {
+            if let Some(w) = quick.upgrade() {
+                w.set_recording(recorder.borrow().is_some());
+                show_taskbar_popup(&w);
+                opened.set(Some(std::time::Instant::now()));
+            }
+        }
+    });
+
     let mw = menu_w.as_weak();
     let tw = tray_w.as_weak();
+    let qw = quick_w.as_weak();
     let hk_state_timer = hk_state.clone();
     let bw_hk = rec_bar.as_weak();
     let recorder_tray = recorder;
@@ -1483,6 +1512,18 @@ fn main() -> Result<(), slint::PlatformError> {
     let timer = slint::Timer::default();
     let mut tray_settle = 0u8; // skip the focus-loss poll for a few ticks after opening
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(80), move || {
+        if let Some(w) = qw.upgrade() {
+            w.set_recording(recorder_tray.borrow().is_some());
+            if quick_opened.get().is_some_and(|t| t.elapsed() >= Duration::from_millis(240)) {
+                if let Some(hwnd) = hwnd_of(w.window()) {
+                    // SAFETY: hwnd belongs to this live popup.
+                    if unsafe { GetForegroundWindow() } != hwnd {
+                        let _ = w.hide();
+                        quick_opened.set(None);
+                    }
+                }
+            }
+        }
         while let Ok(ev) = global_hotkey::GlobalHotKeyEvent::receiver().try_recv() {
             if ev.state != global_hotkey::HotKeyState::Pressed {
                 continue;
@@ -1599,6 +1640,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let rec = rec_bar.as_weak();
         let countdown = countdown.as_weak();
         let traym = tray_w.as_weak();
+        let quick = quick_w.as_weak();
         let picker = picker.as_weak();
         move |dark: bool| {
             if let Some(w) = menu.upgrade() { w.global::<Theme>().set_dark(dark); }
@@ -1623,6 +1665,7 @@ fn main() -> Result<(), slint::PlatformError> {
             });
             if let Some(w) = countdown.upgrade() { w.global::<Theme>().set_dark(dark); }
             if let Some(w) = traym.upgrade() { w.global::<Theme>().set_dark(dark); }
+            if let Some(w) = quick.upgrade() { w.global::<Theme>().set_dark(dark); }
             if let Some(w) = picker.upgrade() { w.global::<Theme>().set_dark(dark); }
         }
     });
@@ -1641,7 +1684,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     // Launched with an image path (Explorer "Open with" / CLI)? Open it in the
     // viewer. Launched at login (--startup)? Stay in the tray. Otherwise (a bare
-    // user launch) pop the capture menu.
+    // user launch) open the quick-access bar.
     let arg_media = std::env::args()
         .skip(1)
         .map(PathBuf::from)
@@ -1652,32 +1695,19 @@ fn main() -> Result<(), slint::PlatformError> {
         // Launched by Windows at login (see set_autostart): stay resident in the
         // tray, don't pop the menu in the user's face.
     } else {
-        // Open the capture menu shortly after the loop starts, not here pre-loop:
-        // the very first window shown comes up before winit resolves the monitor
-        // scale, so showing it immediately lands it un-centred in the top-left.
-        // A brief delay lets the loop warm up so it centres correctly.
-        let m = menu_w.as_weak();
-        slint::Timer::single_shot(Duration::from_millis(150), move || {
-            if let Some(m) = m.upgrade() {
-                show_recentered(&m, MENU_W, MENU_H);
-            }
-        });
+        let open = show_quick.clone();
+        slint::Timer::single_shot(Duration::from_millis(150), move || open());
     }
 
     // Route later launches (forwarded over the single-instance pipe) to the
-    // live windows: an image path opens the viewer, a bare relaunch the menu.
+    // live windows: an image path opens the viewer, a bare relaunch the bar.
     {
         let vw = viewer_w.as_weak();
         let vs = viewer_state;
-        let mw = menu_w.as_weak();
         REOPEN.with(|r| {
             *r.borrow_mut() = Some(Box::new(move |media: Option<PathBuf>| match media {
                 Some(p) => open_in_viewer(&vw, &vs, p),
-                None => {
-                    if let Some(m) = mw.upgrade() {
-                        show_recentered(&m, MENU_W, MENU_H);
-                    }
-                }
+                None => show_quick(),
             }));
         });
     }
