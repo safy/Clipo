@@ -107,7 +107,8 @@ still available and use the recording bar to control the active recording.
 ## Floating toolbar
 
 Clipo also opens a floating toolbar as soon as it starts. Drag the handle at the
-left edge to place it anywhere on the desktop. It stays above other windows and
+left edge to place it anywhere on the desktop, including over the Windows
+taskbar. It stays above other windows and
 remembers its position when Clipo restarts. Clicking a tool leaves the toolbar
 open. To close it, choose **Quit Clipo** from the tray icon's menu.
 

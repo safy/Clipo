@@ -53,7 +53,8 @@ use settings::{load_settings, default_settings, upload_capture_blocking, save_se
 use win::{
     prepare_window, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
-    constrain_floating_toolbar, raise_floating_toolbar, setup_floating_toolbar,
+    constrain_floating_toolbar, keep_floating_toolbar_above_taskbar, raise_floating_toolbar,
+    setup_floating_toolbar,
     show_recentered,
 };
 pub(crate) use win::{show_centered, show_remembered};
@@ -1493,6 +1494,7 @@ fn main() -> Result<(), slint::PlatformError> {
         move || {
             if let Some(w) = w.upgrade() {
                 constrain_floating_toolbar(w.window());
+                raise_floating_toolbar(w.window());
                 let pos = w.window().position();
                 let mut settings = load_settings();
                 settings.quick_access_position = Some((pos.x, pos.y));
@@ -1519,6 +1521,7 @@ fn main() -> Result<(), slint::PlatformError> {
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(80), move || {
         if let Some(w) = qw.upgrade() {
             w.set_recording(recorder_tray.borrow().is_some());
+            keep_floating_toolbar_above_taskbar(w.window());
         }
         while let Ok(ev) = global_hotkey::GlobalHotKeyEvent::receiver().try_recv() {
             if ev.state != global_hotkey::HotKeyState::Pressed {

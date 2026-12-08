@@ -16,13 +16,14 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CalculatePopupWindowPosition, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
+    CalculatePopupWindowPosition, GetAncestor, GetClassNameW, GetSystemMetrics, GetWindowLongPtrW,
+    GetWindowRect, IsIconic, IsWindowVisible,
     LoadImageW, SetClassLongPtrW, SetForegroundWindow, SetWindowPos, ShowWindow, GCLP_HICON,
     GCLP_HICONSM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED,
     SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SWP_SHOWWINDOW, SW_RESTORE, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_WORKAREA,
     SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE, USER_DEFAULT_SCREEN_DPI,
-    WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    WindowFromPoint, GA_ROOT, WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
 /// The HWND behind a Slint window, via the raw-window-handle bridge. None until
@@ -301,12 +302,42 @@ pub fn setup_floating_toolbar(win: &slint::Window, saved: Option<(i32, i32)>) {
 pub fn constrain_floating_toolbar(win: &slint::Window) {
     let Some(hwnd) = hwnd_of(win) else { return };
     let Some(mi) = monitor_info(hwnd, false) else { return };
-    let area = mi.rcWork;
+    // The full monitor includes the taskbar, so dropping over it is allowed.
+    let area = mi.rcMonitor;
     let size = win.size();
     let pos = win.position();
     let x = pos.x.clamp(area.left, (area.right - size.width as i32).max(area.left));
     let y = pos.y.clamp(area.top, (area.bottom - size.height as i32).max(area.top));
     win.set_position(slint::PhysicalPosition::new(x, y));
+}
+
+/// Explorer can raise its taskbar when activated. Reclaim the overlapping part
+/// only when a taskbar actually intercepts clicks intended for this toolbar.
+pub fn keep_floating_toolbar_above_taskbar(win: &slint::Window) {
+    let Some(hwnd) = hwnd_of(win) else { return };
+    let mut bounds = RECT::default();
+    // SAFETY: hwnd belongs to this live toolbar and bounds is writable.
+    if unsafe { GetWindowRect(hwnd, &raw mut bounds) }.is_err() {
+        return;
+    }
+    // Sample just inside the rounded corners, where the bar accepts clicks.
+    let covered = [bounds.left + 5, bounds.right - 6].into_iter().any(|x| {
+        [bounds.top + 5, bounds.bottom - 6].into_iter().any(|y| {
+            let mut class = [0u16; 32];
+            // SAFETY: these queries only inspect windows and write into class.
+            let len = unsafe {
+                let hit = WindowFromPoint(POINT { x, y });
+                GetClassNameW(GetAncestor(hit, GA_ROOT), &mut class)
+            };
+            let name = &class[..len.max(0) as usize];
+            ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"]
+                .iter()
+                .any(|candidate| name.iter().copied().eq(candidate.encode_utf16()))
+        })
+    });
+    if covered {
+        raise_floating_toolbar(win);
+    }
 }
 
 pub fn raise_floating_toolbar(win: &slint::Window) {
