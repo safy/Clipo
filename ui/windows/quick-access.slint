@@ -1,5 +1,5 @@
 import { Theme, Icons } from "../theme.slint";
-import { IconButton } from "../components.slint";
+import { Icon, IconButton } from "../components.slint";
 
 component QuickButton inherits FocusScope {
     in property <image> icon;
@@ -29,36 +29,44 @@ component QuickButton inherits FocusScope {
 }
 
 export component QuickAccessWindow inherits Window {
-    title: "Clipo";
+    title: "Clipo Quick Access";
     no-frame: true;
     background: transparent;
-    width: 226px;
+    width: 254px;
     height: 42px;
     in property <bool> recording;
     callback pick(string);
-    callback dismiss();
-    forward-focus: keys;
+    callback drag-move(length, length);
+    callback drag-finished();
 
-    keys := FocusScope {
-        key-pressed(event) => {
-            if (event.text == Key.Escape) {
-                root.dismiss();
-                return accept;
+    Rectangle {
+        background: Theme.surface-0;
+        border-color: Theme.border-subtle;
+        border-width: 1px;
+        border-radius: Theme.radius-lg;
+
+        HorizontalLayout {
+            padding: 5px;
+            spacing: 2px;
+
+            Rectangle {
+                width: 24px;
+                border-radius: Theme.radius-sm;
+                background: grip.has-hover ? Theme.surface-2 : transparent;
+                Icon { source: Icons.move-arrows; size: 15px; color: Theme.fg-muted; }
+                grip := TouchArea {
+                    mouse-cursor: MouseCursor.move;
+                    moved => {
+                        if (self.pressed) { root.drag-move(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y); }
+                    }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { root.drag-finished(); }
+                    }
+                }
             }
-            reject
-        }
-
-        Rectangle {
-            width: parent.width;
-            height: parent.height;
-            background: Theme.surface-0;
-            border-color: Theme.border-subtle;
-            border-width: 1px;
-            border-radius: Theme.radius-lg;
 
             HorizontalLayout {
                 alignment: center;
-                padding: 5px;
                 spacing: 2px;
                 if !root.recording: QuickButton { icon: Icons.grid; label: @tr("All-in-one menu"); clicked => { root.pick("menu"); } }
                 if !root.recording: QuickButton { icon: Icons.crop; label: @tr("Capture area"); clicked => { root.pick("region"); } }

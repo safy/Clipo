@@ -59,6 +59,8 @@ pub struct Settings {
     // maximized or windowed as they were last left. Default false = windowed.
     pub history_maximized: bool,
     pub editor_maximized: bool,
+    /// Physical desktop coordinates of the Windows floating toolbar.
+    pub quick_access_position: Option<(i32, i32)>,
     // UI language (ISO-639-1: en/pt/es/fr/de/it/ja/ko/zh/ru/hi/ar). "" → en.
     pub language: String,
     // Show the zoom loupe during region selection (opt-OUT: None = on).

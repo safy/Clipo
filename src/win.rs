@@ -16,12 +16,13 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CalculatePopupWindowPosition, GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
+    CalculatePopupWindowPosition, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible,
     LoadImageW, SetClassLongPtrW, SetForegroundWindow, SetWindowPos, ShowWindow, GCLP_HICON,
     GCLP_HICONSM, HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, IMAGE_ICON, LR_DEFAULTCOLOR, LR_SHARED,
     SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SWP_SHOWWINDOW, SW_RESTORE, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_WORKAREA,
-    SetWindowLongPtrW, GWL_EXSTYLE, USER_DEFAULT_SCREEN_DPI, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE, USER_DEFAULT_SCREEN_DPI,
+    WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
 };
 
 /// The HWND behind a Slint window, via the raw-window-handle bridge. None until
@@ -272,11 +273,10 @@ pub fn place_bottom_center(win: &slint::Window) -> bool {
     true
 }
 
-/// A tool window keeps the pinned shortcut usable while the palette is open.
-pub fn show_taskbar_popup(win: &slint::Window) {
+pub fn setup_floating_toolbar(win: &slint::Window, saved: Option<(i32, i32)>) {
     let Some(hwnd) = hwnd_of(win) else { return };
     prepare_window(win);
-    // SAFETY: hwnd belongs to the popup and cursor is a live out-parameter.
+    // SAFETY: hwnd is a live top-level window owned by this process.
     unsafe {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let tool_style = (style & !(WS_EX_APPWINDOW.0 as isize)) | (WS_EX_TOOLWINDOW.0 as isize);
@@ -285,14 +285,36 @@ pub fn show_taskbar_popup(win: &slint::Window) {
             let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
             let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
         }
-        let mut cursor = POINT::default();
-        if GetCursorPos(&raw mut cursor).is_ok()
-            && monitor_info(hwnd, false).is_some_and(|mi| cursor.y >= mi.rcWork.bottom)
-        {
-            place_at_cursor_topmost(win, cursor.x, cursor.y);
-        } else {
-            place_bottom_center(win);
-            let _ = SetForegroundWindow(hwnd);
+        if let Err(error) = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) {
+            tracing::debug!(%error, "could not exclude the toolbar from capture");
+        }
+    }
+    if let Some((x, y)) = saved {
+        win.set_position(slint::PhysicalPosition::new(x, y));
+        constrain_floating_toolbar(win);
+    } else {
+        place_bottom_center(win);
+    }
+    raise_floating_toolbar(win);
+}
+
+pub fn constrain_floating_toolbar(win: &slint::Window) {
+    let Some(hwnd) = hwnd_of(win) else { return };
+    let Some(mi) = monitor_info(hwnd, false) else { return };
+    let area = mi.rcWork;
+    let size = win.size();
+    let pos = win.position();
+    let x = pos.x.clamp(area.left, (area.right - size.width as i32).max(area.left));
+    let y = pos.y.clamp(area.top, (area.bottom - size.height as i32).max(area.top));
+    win.set_position(slint::PhysicalPosition::new(x, y));
+}
+
+pub fn raise_floating_toolbar(win: &slint::Window) {
+    if let Some(hwnd) = hwnd_of(win) {
+        // SAFETY: hwnd belongs to this live toolbar. This only changes its stacking order.
+        unsafe {
+            let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
         }
     }
 }

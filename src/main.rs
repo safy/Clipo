@@ -53,7 +53,7 @@ use settings::{load_settings, default_settings, upload_capture_blocking, save_se
 use win::{
     prepare_window, hwnd_of, maximize_work_area, raise_to_front,
     place_at_cursor_topmost, place_bottom_center, restore_window, show_bottom_right, show_fitted,
-    show_taskbar_popup,
+    constrain_floating_toolbar, raise_floating_toolbar, setup_floating_toolbar,
     show_recentered,
 };
 pub(crate) use win::{show_centered, show_remembered};
@@ -1486,36 +1486,24 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
-    quick_w.on_dismiss({
+    wire_drag!(quick_w);
+    quick_w.window().on_close_requested(|| slint::CloseRequestResponse::KeepWindowShown);
+    quick_w.on_drag_finished({
         let w = quick_w.as_weak();
-        move || { if let Some(w) = w.upgrade() { let _ = w.hide(); } }
-    });
-    quick_w.on_pick({
-        let quick = quick_w.as_weak();
-        let tray = tray_w.as_weak();
-        move |id| {
-            if let Some(w) = quick.upgrade() { let _ = w.hide(); }
-            if let Some(t) = tray.upgrade() { t.invoke_pick(id); }
+        move || {
+            if let Some(w) = w.upgrade() {
+                constrain_floating_toolbar(w.window());
+                let pos = w.window().position();
+                let mut settings = load_settings();
+                settings.quick_access_position = Some((pos.x, pos.y));
+                save_settings(&settings);
+            }
         }
     });
-    let show_quick = Rc::new({
-        let quick = quick_w.as_weak();
-        let recorder = recorder.clone();
-        move || {
-            if let Some(w) = quick.upgrade() {
-                w.set_recording(recorder.borrow().is_some());
-                if hwnd_of(w.window()).is_some_and(|hwnd| {
-                    // SAFETY: hwnd belongs to this live popup.
-                    unsafe { IsWindowVisible(hwnd) }.as_bool()
-                }) {
-                    let _ = w.hide();
-                } else if w.show().is_ok() {
-                    let quick = w.as_weak();
-                    slint::Timer::single_shot(Duration::from_millis(32), move || {
-                        if let Some(w) = quick.upgrade() { show_taskbar_popup(w.window()); }
-                    });
-                }
-            }
+    quick_w.on_pick({
+        let tray = tray_w.as_weak();
+        move |id| {
+            if let Some(t) = tray.upgrade() { t.invoke_pick(id); }
         }
     });
 
@@ -1702,19 +1690,26 @@ fn main() -> Result<(), slint::PlatformError> {
                     if recorder.borrow().is_some() && !matches!(action, "history" | "settings") {
                         return;
                     }
-                    if let Some(w) = quick.upgrade() { let _ = w.hide(); }
                     if let Some(t) = tray.upgrade() { t.invoke_pick(action.into()); }
                 } else if arg.is_empty() {
-                    show_quick();
+                    if let Some(w) = quick.upgrade() { raise_floating_toolbar(w.window()); }
                 } else if arg != "--startup" {
                     open_in_viewer(&vw, &viewer_state, PathBuf::from(arg));
                 }
             }));
         });
     }
-    if forward != "--startup" {
-        slint::Timer::single_shot(Duration::from_millis(150), move || reopen(&forward));
-    }
+    let quick = quick_w.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(150), move || {
+        if let Some(w) = quick.upgrade() { let _ = w.show(); }
+        // Winit may create the native window after show returns.
+        slint::Timer::single_shot(Duration::from_millis(32), move || {
+            if let Some(w) = quick.upgrade() {
+                setup_floating_toolbar(w.window(), load_settings().quick_access_position);
+            }
+            reopen(&forward);
+        });
+    });
     // Report back whether the UI thread actually ran the relaunch: a silence here
     // is how that launch learns this instance is wedged and replaces it.
     ipc_server.run(|msg| {

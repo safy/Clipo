@@ -104,14 +104,17 @@ The toolbar stays on the taskbar when Clipo exits. Each button starts Clipo as
 needed and runs its action directly. While recording, History and Settings are
 still available and use the recording bar to control the active recording.
 
-### Pinned shortcut
+## Floating toolbar
+
+Clipo also opens a floating toolbar as soon as it starts. Drag the handle at the
+left edge to place it anywhere on the desktop. It stays above other windows and
+remembers its position when Clipo restarts. Clicking a tool leaves the toolbar
+open. To close it, choose **Quit Clipo** from the tray icon's menu.
 
 Right-click Clipo in Start and choose **Pin to taskbar**. For a portable build,
-pin `clipo.exe` from Explorer. Clicking the pinned icon opens a compact bar
-above the taskbar with the full capture menu, screenshots, region recording,
-OCR, history, and settings. During a recording it offers stop and pause/resume.
-Press **Esc** or click the pinned icon again to close the bar. **PrintScreen** still opens
-the full capture menu.
+pin `clipo.exe` from Explorer. Clicking the pinned icon brings the floating
+toolbar to the front. During a recording it offers stop and pause/resume.
+**PrintScreen** still opens the full capture menu.
 
 ## Keyboard shortcuts
 
