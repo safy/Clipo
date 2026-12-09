@@ -5,8 +5,8 @@ component QuickButton inherits FocusScope {
     in property <image> icon;
     in property <string> label;
     callback clicked();
-    width: 34px;
-    height: 32px;
+    width: 29px;
+    height: 28px;
 
     key-pressed(event) => {
         if (event.text == " " || event.text == Key.Return) {
@@ -20,7 +20,7 @@ component QuickButton inherits FocusScope {
         width: parent.width;
         height: parent.height;
         icon: root.icon;
-        icon-size: 19px;
+        icon-size: 17px;
         a11y-label: root.label;
         border-width: root.has-focus ? 1px : 0px;
         border-color: Theme.accent;
@@ -32,8 +32,8 @@ export component QuickAccessWindow inherits Window {
     title: "Clipo Quick Access";
     no-frame: true;
     background: transparent;
-    width: 254px;
-    height: 42px;
+    width: 220px;
+    height: 36px;
     in property <bool> recording;
     callback pick(string);
     callback drag-move(length, length);
@@ -46,14 +46,14 @@ export component QuickAccessWindow inherits Window {
         border-radius: Theme.radius-lg;
 
         HorizontalLayout {
-            padding: 5px;
+            padding: 4px;
             spacing: 2px;
 
             Rectangle {
-                width: 24px;
+                width: 20px;
                 border-radius: Theme.radius-sm;
                 background: grip.has-hover ? Theme.surface-2 : transparent;
-                Icon { source: Icons.move-arrows; size: 15px; color: Theme.fg-muted; }
+                Icon { source: Icons.move-arrows; size: 13px; color: Theme.fg-muted; }
                 grip := TouchArea {
                     mouse-cursor: MouseCursor.move;
                     moved => {
